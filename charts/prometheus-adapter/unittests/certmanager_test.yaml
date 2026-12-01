@@ -1,0 +1,46 @@
+suite: cert-manager certificates
+templates:
+  - certmanager.yaml
+tests:
+  - it: leaves the private key to cert-manager by default
+    set:
+      certManager.enabled: true
+    asserts:
+      - notExists:
+          path: spec.privateKey
+        documentSelector:
+          path: kind
+          value: Certificate
+          matchMany: true
+  - it: sets the private key of the CA certificate
+    set:
+      certManager.enabled: true
+      certManager.caCertPrivateKey:
+        algorithm: ECDSA
+        size: 384
+    asserts:
+      - equal:
+          path: spec.privateKey
+          value:
+            algorithm: ECDSA
+            size: 384
+        documentSelector:
+          path: spec.isCA
+          value: true
+  - it: sets the private key of the serving certificate
+    set:
+      certManager.enabled: true
+      certManager.certPrivateKey:
+        algorithm: ECDSA
+        size: 384
+        rotationPolicy: Always
+    asserts:
+      - equal:
+          path: spec.privateKey
+          value:
+            algorithm: ECDSA
+            size: 384
+            rotationPolicy: Always
+        documentSelector:
+          path: spec.duration
+          value: 8760h0m0s
