@@ -108,6 +108,39 @@ tests:
               app.kubernetes.io/name: alertmanager
               component: config-reloader
 
+  - it: should allow the cluster port on both TCP and UDP
+    set:
+      alertmanager.enabled: true
+      alertmanager.networkPolicy.enabled: true
+      alertmanager.networkPolicy.enableClusterRules: true
+      alertmanager.networkPolicy.monitoringRules.prometheus: true
+      alertmanager.service.clusterPort: 9094
+    asserts:
+      - equal:
+          path: spec.ingress[1].from[0].podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: alertmanager
+      - equal:
+          path: spec.ingress[1].ports
+          value:
+            - port: 9094
+              protocol: TCP
+            - port: 9094
+              protocol: UDP
+
+  - it: should not include cluster rules when clusterPort is not set
+    set:
+      alertmanager.enabled: true
+      alertmanager.networkPolicy.enabled: true
+      alertmanager.networkPolicy.enableClusterRules: true
+      alertmanager.networkPolicy.monitoringRules.prometheus: true
+      alertmanager.networkPolicy.monitoringRules.configReloader: true
+    asserts:
+      # Only the Prometheus and config reloader rules
+      - lengthEqual:
+          path: spec.ingress
+          count: 2
+
   - it: should add additional ingress rules when specified
     set:
       alertmanager.enabled: true
