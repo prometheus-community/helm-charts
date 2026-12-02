@@ -82,6 +82,31 @@ tests:
             - --watched-dir=/etc/alertmanager
             - --watched-dir=/etc/alertmanager/secrets
 
+  - it: sets no resources on the config reloader by default
+    template: statefulset.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+
+  - it: sets the config reloader resources from values
+    template: statefulset.yaml
+    set:
+      configmapReload.resources:
+        limits:
+          memory: 50Mi
+        requests:
+          cpu: 10m
+          memory: 50Mi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              memory: 50Mi
+            requests:
+              cpu: 10m
+              memory: 50Mi
+
   - it: omits the config reloader and adds a config checksum when disabled
     template: statefulset.yaml
     set:
