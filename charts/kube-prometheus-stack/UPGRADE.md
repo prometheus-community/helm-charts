@@ -1,5 +1,49 @@
 # Upgrade
 
+## From 93.x to 94.x
+
+`alertmanager.alertmanagerSpec.automountServiceAccountToken` now defaults to `false`, so the Alertmanager Pods no
+longer mount a Kubernetes service account token. Alertmanager and the config-reloader sidecar do not use the Kubernetes
+API. If you add containers to the Alertmanager Pods (`alertmanager.alertmanagerSpec.containers` or
+`initContainers`) that need API credentials, set `alertmanager.alertmanagerSpec.automountServiceAccountToken: true`.
+
+The same applies to two other components that do not use the Kubernetes API:
+
+- Thanos Ruler: the ThanosRuler resource has no `automountServiceAccountToken` field, so its Pods follow their
+  ServiceAccount. The new `thanosRuler.serviceAccount.automountServiceAccountToken` defaults to `false` and is set on
+  the chart-managed ServiceAccount. Set it to `true` if you add containers that need API credentials. With
+  `thanosRuler.serviceAccount.create: false`, configure your own ServiceAccount.
+- The standalone admission webhook Deployment (`prometheusOperator.admissionWebhooks.deployment.enabled`):
+  `prometheusOperator.admissionWebhooks.deployment.automountServiceAccountToken` now defaults to `false`. Its
+  ServiceAccount already disabled automounting; the Pod-level setting overrode it.
+
+The pod spec changes, so Alertmanager and the admission webhook Deployment restart once on upgrade. Existing Thanos
+Ruler Pods keep their token until they are recreated, for example by the next rollout.
+
+## From 92.x to 93.x
+
+This version upgrades Prometheus-Operator to v0.95.1.
+
+The operator's ClusterRole follows the RBAC shipped upstream in v0.95.1: it gains `alertmanagerconfigs/status` in
+`monitoring.coreos.com`, so the operator can write status on AlertmanagerConfig objects, and it no longer grants
+`delete` on core `pods`.
+
+Since [68.4.0](https://github.com/prometheus-community/helm-charts/pull/5175) it is also possible to use `crds.upgradeJob.enabled` for upgrading the CRDs.
+For traditional upgrades, please run these commands to update the CRDs before applying the upgrade.
+
+```console
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_alertmanagerconfigs.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_alertmanagers.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_podmonitors.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_probes.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_prometheusagents.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_prometheuses.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_prometheusrules.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_scrapeconfigs.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_servicemonitors.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/v0.95.1/example/prometheus-operator-crd/monitoring.coreos.com_thanosrulers.yaml
+```
+
 ## From 91.x to 92.x
 
 The workloads this chart deploys itself now default to `nodeSelector: {kubernetes.io/os: linux}`, so they are no
