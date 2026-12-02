@@ -29,9 +29,9 @@ def change_style(style, representer):
 
 refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
-    'ref.kube-prometheus': 'eb634f11cb010586b5a79f3c10c4ceedd4494696',
+    'ref.kube-prometheus': '40d2b5f2c6a308411dd014636640018e1a45288a',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': '45280e6b4236e55140db98bd423ac9f5c480be98',
+    'ref.kubernetes-mixin': '490f4888d2e246257dae0d5c37453b8e3d6af60a',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 
