@@ -281,7 +281,8 @@ def patch_json_set_editable_as_variable(content):
 
 def patch_json_set_interval_as_variable(content):
     # content is no more in json format, so we have to replace using regex
-    return re.sub(r'"interval"\s*:\s*"(?:\\.|[^\"])*"', '"interval":"`}}{{ .Values.grafana.defaultDashboardsInterval }}{{`"', content, flags=re.IGNORECASE)
+    # intervals that reference a dashboard variable (e.g. "$interval") are kept
+    return re.sub(r'"interval"\s*:\s*"(?!\$)(?:\\.|[^\"])*"', '"interval":"`}}{{ .Values.grafana.defaultDashboardsInterval }}{{`"', content, flags=re.IGNORECASE)
 
 def jsonnet_import_callback(base, rel):
     # rel_base is the path relative to the current cwd.
