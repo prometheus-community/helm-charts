@@ -58,7 +58,7 @@ charts = [
     {
         'git': 'https://github.com/kubernetes-monitoring/kubernetes-mixin.git',
         'branch': refs['ref.kubernetes-mixin'],
-        'content': "(import 'dashboards/windows.libsonnet') + (import 'config.libsonnet') + { _config+:: { windowsExporterSelector: 'job=\"windows-exporter\"', }}",
+        'content': "(import 'dashboards/windows.libsonnet') + (import 'dashboards/defaults.libsonnet') + (import 'config.libsonnet') + { _config+:: { windowsExporterSelector: 'job=\"windows-exporter\"', }}",
         'cwd': '.',
         'destination': '../templates/grafana/dashboards-1.14',
         'min_kubernetes': '1.14.0-0',
