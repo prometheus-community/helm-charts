@@ -96,6 +96,8 @@ spec:
       containers:
         {{- $servicePort := ternary .Values.kubeRBACProxy.port .Values.service.port .Values.kubeRBACProxy.enabled }}
         {{- $servicePortReference := ternary .Values.kubeRBACProxy.port .Values.service.portName .Values.kubeRBACProxy.enabled }}
+        {{- /* In sidecar mode node-exporter listens on the pod's loopback only. The kubelet runs probes from the node's network namespace, so on the pod network it cannot reach that address: probe the kube-rbac-proxy health endpoint there instead. */}}
+        {{- $probeProxyHealthz := and .Values.kubeRBACProxy.enabled (not .Values.hostNetwork) }}
         - name: node-exporter
           image: {{ include "prometheus-node-exporter.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -144,6 +146,11 @@ spec:
           livenessProbe:
             failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
             httpGet:
+              {{- if $probeProxyHealthz }}
+              path: healthz
+              port: {{ .Values.kubeRBACProxy.proxyEndpointsPort }}
+              scheme: HTTPS
+              {{- else }}
               {{- if .Values.kubeRBACProxy.enabled }}
               host: 127.0.0.1
               {{- end }}
@@ -155,6 +162,7 @@ spec:
               path: /
               port: {{ $servicePortReference }}
               scheme: {{ upper .Values.livenessProbe.httpGet.scheme }}
+              {{- end }}
             initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
             successThreshold: {{ .Values.livenessProbe.successThreshold }}
@@ -162,6 +170,11 @@ spec:
           readinessProbe:
             failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
             httpGet:
+              {{- if $probeProxyHealthz }}
+              path: healthz
+              port: {{ .Values.kubeRBACProxy.proxyEndpointsPort }}
+              scheme: HTTPS
+              {{- else }}
               {{- if .Values.kubeRBACProxy.enabled }}
               host: 127.0.0.1
               {{- end }}
@@ -173,6 +186,7 @@ spec:
               path: /
               port: {{ $servicePortReference }}
               scheme: {{ upper .Values.readinessProbe.httpGet.scheme }}
+              {{- end }}
             initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
             successThreshold: {{ .Values.readinessProbe.successThreshold }}
