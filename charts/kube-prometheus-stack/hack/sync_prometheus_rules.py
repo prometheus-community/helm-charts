@@ -31,7 +31,7 @@ refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
     'ref.kube-prometheus': '40d2b5f2c6a308411dd014636640018e1a45288a',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': 'f8033bf0cb1f7231835188a813f873cac2277f45',
+    'ref.kubernetes-mixin': 'b293ea0e934bccdd7f7658da422bb33ab7ca994c',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 
