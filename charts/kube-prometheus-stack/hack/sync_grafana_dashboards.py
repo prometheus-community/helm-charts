@@ -33,9 +33,9 @@ CLUSTER_SELECTOR_JOB = 'job'
 
 refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
-    'ref.kube-prometheus': 'eb634f11cb010586b5a79f3c10c4ceedd4494696',
+    'ref.kube-prometheus': '40d2b5f2c6a308411dd014636640018e1a45288a',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': 'c735e383a514c466e47b5d42ab0c60f50b630744',
+    'ref.kubernetes-mixin': 'b293ea0e934bccdd7f7658da422bb33ab7ca994c',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 
