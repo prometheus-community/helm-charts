@@ -1,0 +1,28 @@
+suite: admission webhook Jobs
+templates:
+  - prometheus-operator/admission-webhooks/job-patch/job-createSecret.yaml
+  - prometheus-operator/admission-webhooks/job-patch/job-patchWebhook.yaml
+tests:
+  - it: uses Kubernetes defaults when job settings are omitted
+    asserts:
+      - notExists:
+          path: spec.activeDeadlineSeconds
+      - notExists:
+          path: spec.backoffLimit
+      - notExists:
+          path: spec.template.spec.automountServiceAccountToken
+  - it: applies the explicit settings to both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: 300
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: 0
+      prometheusOperator.admissionWebhooks.patch.automountServiceAccountToken: false
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 300
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
