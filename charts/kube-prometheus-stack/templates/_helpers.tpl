@@ -328,6 +328,9 @@ labelNameLengthLimit: {{ . }}
 {{- with .labelValueLengthLimit }}
 labelValueLengthLimit: {{ . }}
 {{- end }}
+{{- if kindIs "bool" .extraScrapeMetrics }}
+extraScrapeMetrics: {{ .extraScrapeMetrics }}
+{{- end }}
 {{- end -}}
 
 {{/*
