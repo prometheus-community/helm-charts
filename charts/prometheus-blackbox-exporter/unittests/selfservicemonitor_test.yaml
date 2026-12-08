@@ -41,3 +41,17 @@ tests:
       - equal:
           path: spec.endpoints[1].port
           value: reloader
+
+  - it: renders relabelings for the config reloader endpoint
+    set:
+      serviceMonitor.selfMonitor.enabled: true
+      configReloader.enabled: true
+      configReloader.serviceMonitor.selfMonitor.additionalRelabeling:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+    asserts:
+      - equal:
+          path: spec.endpoints[1].relabelings
+          value:
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: node
