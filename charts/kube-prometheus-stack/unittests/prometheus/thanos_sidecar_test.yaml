@@ -1,0 +1,38 @@
+suite: Prometheus Thanos sidecar
+templates:
+  - prometheus/prometheus.yaml
+tests:
+  - it: does not enable the sidecar when only the discovery Service is enabled
+    set:
+      prometheus.thanosService.enabled: true
+    asserts:
+      - notExists:
+          path: spec.thanos
+
+  - it: enables the sidecar with no Thanos settings
+    set:
+      prometheus.thanosSidecar.enabled: true
+    asserts:
+      - equal:
+          path: spec.thanos
+          value: {}
+
+  - it: renders existing Thanos configuration without the opt-in flag
+    set:
+      prometheus.prometheusSpec.thanos.objectStorageConfig.existingSecret:
+        name: thanos-storage
+        key: object-store.yaml
+    asserts:
+      - equal:
+          path: spec.thanos.objectStorageConfig
+          value:
+            name: thanos-storage
+            key: object-store.yaml
+
+  - it: does not enable the sidecar in agent mode
+    set:
+      prometheus.agentMode: true
+      prometheus.thanosSidecar.enabled: true
+    asserts:
+      - notExists:
+          path: spec.thanos
