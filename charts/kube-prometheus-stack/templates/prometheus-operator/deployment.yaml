@@ -53,8 +53,12 @@ spec:
           {{- $configReloaderRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.prometheusConfigReloader.image.registry -}}
           {{- $operatorRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.image.registry -}}
           {{- $thanosRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.thanosImage.registry -}}
-          {{- $operatorTag := .Values.prometheusOperator.image.tag | default (ternary (printf "%s-distroless" .Chart.AppVersion) .Chart.AppVersion .Values.prometheusOperator.image.distroless) -}}
-          {{- $configReloaderTag := .Values.prometheusOperator.prometheusConfigReloader.image.tag | default (ternary (printf "%s-distroless" .Chart.AppVersion) .Chart.AppVersion .Values.prometheusOperator.prometheusConfigReloader.image.distroless) -}}
+          {{- $operatorTag := .Chart.AppVersion -}}
+          {{- if .Values.prometheusOperator.image.distroless }}{{ $operatorTag = printf "%s-distroless" .Chart.AppVersion }}{{ end -}}
+          {{- with .Values.prometheusOperator.image.tag }}{{ $operatorTag = . }}{{ end -}}
+          {{- $configReloaderTag := .Chart.AppVersion -}}
+          {{- if .Values.prometheusOperator.prometheusConfigReloader.image.distroless }}{{ $configReloaderTag = printf "%s-distroless" .Chart.AppVersion }}{{ end -}}
+          {{- with .Values.prometheusOperator.prometheusConfigReloader.image.tag }}{{ $configReloaderTag = . }}{{ end -}}
           {{- if .Values.prometheusOperator.image.sha }}
           image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ $operatorTag }}@sha256:{{ .Values.prometheusOperator.image.sha }}"
           {{- else }}

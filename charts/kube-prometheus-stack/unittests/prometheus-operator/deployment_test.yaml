@@ -118,3 +118,26 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].image
           value: quay.io/prometheus-operator/prometheus-operator:v0.95.0
+
+  - it: should render when the distroless keys are missing (helm upgrade --reuse-values)
+    set:
+      prometheusOperator.image.distroless: null
+      prometheusOperator.prometheusConfigReloader.image.distroless: null
+    chart:
+      appVersion: v0.95.2
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: quay.io/prometheus-operator/prometheus-operator:v0.95.2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --prometheus-config-reloader=quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+
+  - it: should use an explicit tag when the distroless keys are missing
+    set:
+      prometheusOperator.image.distroless: null
+      prometheusOperator.image.tag: v0.95.0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: quay.io/prometheus-operator/prometheus-operator:v0.95.0
