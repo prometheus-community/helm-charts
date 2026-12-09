@@ -417,24 +417,27 @@ spec:
   priorityClassName: {{ .Values.prometheus.prometheusSpec.priorityClassName }}
 {{- end }}
 {{- if not .Values.prometheus.agentMode }}
-{{- if .Values.prometheus.prometheusSpec.thanos }}
+{{- $thanos := .Values.prometheus.prometheusSpec.thanos | default dict }}
+{{- $thanosFields := omit $thanos "image" "objectStorageConfig" "secretProviderClass" }}
+{{- $thanosStorage := $thanos.objectStorageConfig | default dict }}
+{{- if or $thanos.image $thanosFields $thanosStorage.existingSecret $thanosStorage.secret }}
   thanos:
-{{- with .Values.prometheus.prometheusSpec.thanos.image }}
-    image: {{ . }} 
+{{- with $thanos.image }}
+    image: {{ . }}
 {{- end }}
-{{- with (omit .Values.prometheus.prometheusSpec.thanos "image" "objectStorageConfig" "secretProviderClass") }}
+{{- with $thanosFields }}
 {{ toYaml . | indent 4 }}
 {{- end }}
-{{- if ((.Values.prometheus.prometheusSpec.thanos.objectStorageConfig).existingSecret) }}
+{{- if $thanosStorage.existingSecret }}
     objectStorageConfig:
-      key: "{{.Values.prometheus.prometheusSpec.thanos.objectStorageConfig.existingSecret.key }}"
-      name: "{{.Values.prometheus.prometheusSpec.thanos.objectStorageConfig.existingSecret.name }}"
-{{- else if ((.Values.prometheus.prometheusSpec.thanos.objectStorageConfig).secret) }}
+      key: "{{ $thanosStorage.existingSecret.key }}"
+      name: "{{ $thanosStorage.existingSecret.name }}"
+{{- else if $thanosStorage.secret }}
     objectStorageConfig:
       key: object-storage-configs.yaml
       name: {{ template "kube-prometheus-stack.fullname" . }}-prometheus
 {{- end }}
-{{- else if .Values.prometheus.thanosSidecar.enabled }}
+{{- else if (.Values.prometheus.thanosSidecar | default dict).enabled }}
   thanos: {}
 {{- end }}
 {{- if .Values.prometheus.prometheusSpec.disableCompaction }}
