@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: service monitor scrape timeout
+templates:
+  - templates/servicemonitor.yaml
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1
+tests:
+  - it: uses serviceMonitor.timeout for a single target
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.timeout: 7s
+    asserts:
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 7s
+
+  - it: uses serviceMonitor.timeout for every target in multipleTarget mode
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.interval: 30s
+      serviceMonitor.timeout: 7s
+      serviceMonitor.targets:
+        - url: redis://redis-a:6379
+          name: redis-a
+        - url: redis://redis-b:6379
+          name: redis-b
+    asserts:
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 30s
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 7s
+      - equal:
+          path: spec.endpoints[1].scrapeTimeout
+          value: 7s
+
+  - it: lets a target override serviceMonitor.timeout
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.timeout: 7s
+      serviceMonitor.targets:
+        - url: redis://redis-a:6379
+          name: redis-a
+          scrapeTimeout: 3s
+    asserts:
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 3s
