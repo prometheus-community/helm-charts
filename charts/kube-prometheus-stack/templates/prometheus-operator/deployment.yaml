@@ -53,10 +53,16 @@ spec:
           {{- $configReloaderRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.prometheusConfigReloader.image.registry -}}
           {{- $operatorRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.image.registry -}}
           {{- $thanosRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.thanosImage.registry -}}
+          {{- $operatorTag := .Chart.AppVersion -}}
+          {{- if .Values.prometheusOperator.image.distroless }}{{ $operatorTag = printf "%s-distroless" .Chart.AppVersion }}{{ end -}}
+          {{- with .Values.prometheusOperator.image.tag }}{{ $operatorTag = . }}{{ end -}}
+          {{- $configReloaderTag := .Chart.AppVersion -}}
+          {{- if .Values.prometheusOperator.prometheusConfigReloader.image.distroless }}{{ $configReloaderTag = printf "%s-distroless" .Chart.AppVersion }}{{ end -}}
+          {{- with .Values.prometheusOperator.prometheusConfigReloader.image.tag }}{{ $configReloaderTag = . }}{{ end -}}
           {{- if .Values.prometheusOperator.image.sha }}
-          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ .Values.prometheusOperator.image.tag | default .Chart.AppVersion }}@sha256:{{ .Values.prometheusOperator.image.sha }}"
+          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ $operatorTag }}@sha256:{{ .Values.prometheusOperator.image.sha }}"
           {{- else }}
-          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ .Values.prometheusOperator.image.tag | default .Chart.AppVersion }}"
+          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ $operatorTag }}"
           {{- end }}
           imagePullPolicy: "{{ .Values.prometheusOperator.image.pullPolicy }}"
           args:
@@ -97,9 +103,9 @@ spec:
             - --alertmanager-default-base-image={{ .Values.global.imageRegistry | default .Values.prometheusOperator.alertmanagerDefaultBaseImageRegistry }}/{{ .Values.prometheusOperator.alertmanagerDefaultBaseImage }}
             {{- end }}
             {{- if .Values.prometheusOperator.prometheusConfigReloader.image.sha }}
-            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ .Values.prometheusOperator.prometheusConfigReloader.image.tag | default .Chart.AppVersion }}@sha256:{{ .Values.prometheusOperator.prometheusConfigReloader.image.sha }}
+            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ $configReloaderTag }}@sha256:{{ .Values.prometheusOperator.prometheusConfigReloader.image.sha }}
             {{- else }}
-            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ .Values.prometheusOperator.prometheusConfigReloader.image.tag | default .Chart.AppVersion }}
+            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ $configReloaderTag }}
             {{- end }}
             - --config-reloader-cpu-request={{ (((.Values.prometheusOperator.prometheusConfigReloader.resources).requests).cpu) | default 0 }}
             - --config-reloader-cpu-limit={{ (((.Values.prometheusOperator.prometheusConfigReloader.resources).limits).cpu) | default 0 }}
@@ -156,6 +162,9 @@ spec:
             {{- else }}
             - --web.enable-tls=false
             - --web.listen-address=:8080
+            {{- end }}
+            {{- if .Values.prometheusOperator.disablePprof }}
+            - --disable-pprof
             {{- end }}
             {{- with .Values.prometheusOperator.extraArgs }}
             {{- tpl (toYaml .) $ | nindent 12 }}

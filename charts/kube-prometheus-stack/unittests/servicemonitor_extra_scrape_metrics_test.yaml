@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test chart ServiceMonitor extraScrapeMetrics
+templates:
+  - alertmanager/servicemonitor.yaml
+  - prometheus/servicemonitor.yaml
+  - prometheus-operator/servicemonitor.yaml
+  - exporters/kubelet/servicemonitor.yaml
+release:
+  name: kps
+tests:
+  - it: should not set extraScrapeMetrics by default
+    asserts:
+      - notExists:
+          path: spec.extraScrapeMetrics
+
+  - it: should set extraScrapeMetrics to true when enabled
+    set:
+      alertmanager.serviceMonitor.extraScrapeMetrics: true
+      prometheus.serviceMonitor.extraScrapeMetrics: true
+      prometheusOperator.serviceMonitor.extraScrapeMetrics: true
+      kubelet.serviceMonitor.extraScrapeMetrics: true
+    asserts:
+      - equal:
+          path: spec.extraScrapeMetrics
+          value: true
+
+  - it: should render an explicit false to override the Prometheus default
+    set:
+      alertmanager.serviceMonitor.extraScrapeMetrics: false
+      prometheus.serviceMonitor.extraScrapeMetrics: false
+      prometheusOperator.serviceMonitor.extraScrapeMetrics: false
+      kubelet.serviceMonitor.extraScrapeMetrics: false
+    asserts:
+      - equal:
+          path: spec.extraScrapeMetrics
+          value: false
