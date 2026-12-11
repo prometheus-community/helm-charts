@@ -1,0 +1,55 @@
+suite: admission webhook Jobs
+templates:
+  - prometheus-operator/admission-webhooks/job-patch/job-createSecret.yaml
+  - prometheus-operator/admission-webhooks/job-patch/job-patchWebhook.yaml
+tests:
+  - it: uses Kubernetes defaults when job settings are omitted
+    asserts:
+      - notExists:
+          path: spec.activeDeadlineSeconds
+      - notExists:
+          path: spec.backoffLimit
+      - notExists:
+          path: spec.template.spec.automountServiceAccountToken
+  - it: omits explicitly null settings from both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: null
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: null
+      prometheusOperator.admissionWebhooks.patch.automountServiceAccountToken: null
+    asserts:
+      - notExists:
+          path: spec.activeDeadlineSeconds
+      - notExists:
+          path: spec.backoffLimit
+      - notExists:
+          path: spec.template.spec.automountServiceAccountToken
+  - it: preserves explicit zero and false settings in both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: 300
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: 0
+      prometheusOperator.admissionWebhooks.patch.automountServiceAccountToken: false
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 300
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+  - it: applies nonzero and true settings to both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: 600
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: 2
+      prometheusOperator.admissionWebhooks.patch.automountServiceAccountToken: true
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 600
+      - equal:
+          path: spec.backoffLimit
+          value: 2
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: true
