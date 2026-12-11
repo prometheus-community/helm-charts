@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test kube-dns servicemonitor relabelings
+templates:
+  - exporters/kube-dns/servicemonitor.yaml
+release:
+  name: kps
+set:
+  kubeDns.enabled: true
+tests:
+  - it: should not render relabelings by default
+    asserts:
+      - notExists:
+          path: spec.endpoints[0].relabelings
+      - notExists:
+          path: spec.endpoints[1].relabelings
+  - it: should render templated dnsmasqRelabelings on the dnsmasq endpoint
+    set:
+      kubeDns.serviceMonitor.dnsmasqRelabelings:
+        - targetLabel: release
+          replacement: "{{ .Release.Name }}"
+    asserts:
+      - equal:
+          path: spec.endpoints[0].port
+          value: http-metrics-dnsmasq
+      - equal:
+          path: spec.endpoints[0].relabelings
+          value:
+            - targetLabel: release
+              replacement: kps
+  - it: should render templated relabelings on the skydns endpoint
+    set:
+      kubeDns.serviceMonitor.relabelings:
+        - targetLabel: release
+          replacement: "{{ .Release.Name }}"
+    asserts:
+      - equal:
+          path: spec.endpoints[1].port
+          value: http-metrics-skydns
+      - equal:
+          path: spec.endpoints[1].relabelings
+          value:
+            - targetLabel: release
+              replacement: kps
