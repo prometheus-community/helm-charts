@@ -1,5 +1,29 @@
 # Upgrade
 
+## From 95.x to 96.x
+
+This version enables the `distroless` variant of the `alertmanager` image by default.
+
+If you sync images to your private registry, ensure that you also sync image tags with the distroless suffix.
+
+## From 94.x to 95.x
+
+This version upgrades the Grafana helm chart to v15.0.0, which fixes
+[GHSA-w924-56xw-8jfv](https://github.com/grafana-community/helm-charts/security/advisories/GHSA-w924-56xw-8jfv).
+Before grafana chart 15.0.0, the Grafana sidecars sent the Grafana admin credentials (`REQ_USERNAME`/`REQ_PASSWORD`)
+with every request, including downloads of `*.url` keys from watched ConfigMaps and Secrets. Because this chart sets
+`grafana.sidecar.dashboards.searchNamespace: ALL` by default, anyone who could create a ConfigMap or Secret labeled for
+the sidecar in any namespace could obtain the Grafana admin credentials.
+
+- Remove any `REQ_USERNAME`, `REQ_PASSWORD`, `REQ_USERNAME_FILE` or `REQ_PASSWORD_FILE` overrides from
+  `grafana.sidecar.<type>.env` and `grafana.sidecar.<type>.envValueFrom`. The grafana chart now fails to render if they
+  are set. Use `GRAFANA_API_USERNAME`/`GRAFANA_API_PASSWORD` instead; they are only needed for a custom reload script.
+- `*.url` keys are now downloaded without credentials.
+- Rotate the Grafana admin password if untrusted users could create labeled ConfigMaps or Secrets in namespaces the
+  sidecars watch.
+
+Please check the [Grafana Helm Chart upgrade guide](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana#to-1500).
+
 ## From 93.x to 94.x
 
 `alertmanager.alertmanagerSpec.automountServiceAccountToken` now defaults to `false`, so the Alertmanager Pods no
