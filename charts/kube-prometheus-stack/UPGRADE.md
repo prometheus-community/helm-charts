@@ -1,5 +1,11 @@
 # Upgrade
 
+## From 95.x to 96.x
+
+This version enables the `distroless` variant of the `alertmanager` image by default.
+
+If you sync images to your private registry, ensure that you also sync image tags with the distroless suffix.
+
 ## From 94.x to 95.x
 
 This version upgrades the Grafana helm chart to v15.0.0, which fixes
