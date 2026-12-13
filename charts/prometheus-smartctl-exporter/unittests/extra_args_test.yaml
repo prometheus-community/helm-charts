@@ -1,0 +1,78 @@
+suite: extra args
+templates:
+  - daemonset.yaml
+tests:
+  - it: renders a string value as --key=value
+    template: daemonset.yaml
+    set:
+      extraArgs:
+        log.level: debug
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --log.level=debug
+  - it: renders true as a bare flag
+    template: daemonset.yaml
+    set:
+      extraArgs:
+        smartctl.scan: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan=true
+  - it: renders false as a --no- flag
+    template: daemonset.yaml
+    set:
+      extraArgs:
+        smartctl.scan: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --no-smartctl.scan
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan=false
+  - it: renders a list as a repeated flag
+    template: daemonset.yaml
+    set:
+      extraArgs:
+        smartctl.scan-device-type:
+          - sat
+          - nvme
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan-device-type=sat
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan-device-type=nvme
+  - it: renders each form in an extra instance
+    template: daemonset.yaml
+    set:
+      extraInstances:
+        - config:
+            devices:
+              - /dev/nvme0n1
+          extraArgs:
+            smartctl.scan: true
+            smartctl.scan-device-type:
+              - sat
+              - nvme
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan-device-type=nvme
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --smartctl.scan
+        documentIndex: 0

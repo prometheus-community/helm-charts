@@ -29,9 +29,9 @@ def change_style(style, representer):
 
 refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
-    'ref.kube-prometheus': 'b6c2f62b287524652592e6e2f7ea0d3054cb8ac6',
+    'ref.kube-prometheus': '40d2b5f2c6a308411dd014636640018e1a45288a',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': '909cdb0f39b735c8da772f41e02c1be4317418f4',
+    'ref.kubernetes-mixin': 'a819073e9cfae0ca5ddfec0c0dfd8058d9efefb6',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 
@@ -52,6 +52,7 @@ charts = [
                 mixin+: {
                   _config+: {
                     fsSelector: '$.Values.defaultRules.node.fsSelector',
+                    diskDeviceSelector: '$.Values.defaultRules.node.diskDeviceSelector',
                   },
                 },
               },
@@ -241,6 +242,9 @@ replacement_map = {
         'init': ''},
     '$.Values.defaultRules.node.fsSelector': {
         'replacement': '{{ $.Values.defaultRules.node.fsSelector }}',
+        'init': ''},
+    '$.Values.defaultRules.node.diskDeviceSelector': {
+        'replacement': '{{ $.Values.defaultRules.node.diskDeviceSelector }}',
         'init': ''},
     'kubelet_certificate_manager_client_ttl_seconds < 604800': {
         'replacement': 'kubelet_certificate_manager_client_ttl_seconds < {{ .Values.defaultRules.kubeletClientCertificateExpiration.warning }}',

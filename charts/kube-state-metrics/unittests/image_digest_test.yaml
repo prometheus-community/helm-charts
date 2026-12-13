@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test image digests
+templates:
+  - deployment.yaml
+set:
+  image.tag: v2.20.0
+  kubeRBACProxy.image.tag: v0.23.1
+tests:
+  - it: should add the sha256 prefix to a bare image.sha
+    set:
+      image.sha: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  - it: should add the sha256 prefix to a bare image.sha with global.imageRegistry
+    set:
+      global.imageRegistry: registry.example.com
+      image.sha: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  - it: should keep an image.sha that already has the prefix
+    set:
+      image.sha: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  - it: should keep an image.sha with another algorithm prefix
+    set:
+      image.sha: sha512:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha512:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  - it: should add the sha256 prefix to a bare kubeRBACProxy.image.sha
+    set:
+      kubeRBACProxy.enabled: true
+      kubeRBACProxy.image.sha: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].image
+          value: quay.io/brancz/kube-rbac-proxy:v0.23.1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      - equal:
+          path: spec.template.spec.containers[2].image
+          value: quay.io/brancz/kube-rbac-proxy:v0.23.1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
