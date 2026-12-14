@@ -50,3 +50,41 @@ tests:
       - equal:
           path: spec.endpoints[0].scrapeTimeout
           value: 3s
+
+  - it: keeps the legacy multiple-target scrapeTimeout as a fallback
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.scrapeTimeout: 8s
+      serviceMonitor.targets:
+        - url: redis://redis-a:6379
+          name: redis-a
+    asserts:
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 8s
+
+  - it: prefers the documented timeout over the legacy fallback
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.timeout: 7s
+      serviceMonitor.scrapeTimeout: 8s
+      serviceMonitor.targets:
+        - url: redis://redis-a:6379
+          name: redis-a
+    asserts:
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 7s
+
+  - it: omits scrapeTimeout when no target or global timeout is configured
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.targets:
+        - url: redis://redis-a:6379
+          name: redis-a
+    asserts:
+      - notExists:
+          path: spec.endpoints[0].scrapeTimeout
