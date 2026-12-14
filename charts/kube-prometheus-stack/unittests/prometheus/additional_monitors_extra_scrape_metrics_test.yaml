@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test additional monitors extraScrapeMetrics
+templates:
+  - prometheus/servicemonitors.yaml
+  - prometheus/podmonitors.yaml
+release:
+  name: kps
+set:
+  prometheus.additionalServiceMonitors:
+    - name: extra
+      extraScrapeMetrics: true
+      selector:
+        matchLabels:
+          app: extra
+      endpoints:
+        - port: metrics
+  prometheus.additionalPodMonitors:
+    - name: extra
+      extraScrapeMetrics: true
+      selector:
+        matchLabels:
+          app: extra
+      podMetricsEndpoints:
+        - port: metrics
+tests:
+  - it: should set extraScrapeMetrics on additional monitors
+    asserts:
+      - equal:
+          path: items[0].spec.extraScrapeMetrics
+          value: true
