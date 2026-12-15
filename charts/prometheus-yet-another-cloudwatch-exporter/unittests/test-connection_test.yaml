@@ -8,6 +8,10 @@ tests:
       - equal:
           path: spec.containers[0].image
           value: busybox
+      - notExists:
+          path: spec.containers[0].imagePullPolicy
+      - notExists:
+          path: spec.imagePullSecrets
 
   - it: should use the configured image
     set:
@@ -19,6 +23,21 @@ tests:
       - equal:
           path: spec.containers[0].image
           value: registry.example.com/mirror/busybox:1.37
+
+  - it: should set the pull policy and pull secrets
+    set:
+      testConnectionImage:
+        pullPolicy: IfNotPresent
+      imagePullSecrets:
+        - name: mirror-creds
+    asserts:
+      - equal:
+          path: spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+      - equal:
+          path: spec.imagePullSecrets
+          value:
+            - name: mirror-creds
 
   - it: should not render when disabled
     set:
