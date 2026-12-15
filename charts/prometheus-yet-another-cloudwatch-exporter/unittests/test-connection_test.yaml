@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test connection pod
+templates:
+  - tests/test-connection.yaml
+tests:
+  - it: should use busybox by default
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: busybox
+
+  - it: should use the configured image
+    set:
+      testConnectionImage:
+        registry: registry.example.com
+        repository: mirror/busybox
+        tag: "1.37"
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: registry.example.com/mirror/busybox:1.37
+
+  - it: should not render when disabled
+    set:
+      testConnection: false
+    asserts:
+      - hasDocuments:
+          count: 0
