@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test Prometheus servicePerReplica
+templates:
+  - prometheus/serviceperreplica.yaml
+tests:
+  - it: should not render dual-stack fields by default
+    set:
+      prometheus:
+        servicePerReplica:
+          enabled: true
+    asserts:
+      - notExists:
+          path: items[0].spec.ipFamilies
+      - notExists:
+          path: items[0].spec.ipFamilyPolicy
+  - it: should render dual-stack fields on each per-replica Service when enabled
+    set:
+      prometheus:
+        prometheusSpec:
+          replicas: 2
+        servicePerReplica:
+          enabled: true
+          ipDualStack:
+            enabled: true
+    asserts:
+      - equal:
+          path: items[0].spec.ipFamilies
+          value:
+            - IPv6
+            - IPv4
+      - equal:
+          path: items[0].spec.ipFamilyPolicy
+          value: PreferDualStack
+      - equal:
+          path: items[1].spec.ipFamilies
+          value:
+            - IPv6
+            - IPv4
+      - equal:
+          path: items[1].spec.ipFamilyPolicy
+          value: PreferDualStack
