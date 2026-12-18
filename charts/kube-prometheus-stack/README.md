@@ -134,7 +134,7 @@ This requires Gateway API CRDs that support HTTPRoute timeouts (available in the
 
 ### Thanos sidecar Gateway API
 
-`prometheus.thanosIngress` creates a Kubernetes Ingress for the Thanos sidecar Store API. `prometheus.thanosRoute` is the Gateway API equivalent and targets the `*-thanos-discovery` Service, so enable `prometheus.thanosService` as well. Set `kind: GRPCRoute` when attaching to a GRPC Gateway listener.
+`prometheus.thanosIngress` creates a Kubernetes Ingress for the Thanos sidecar Store API. `prometheus.thanosRoute` is the Gateway API equivalent and targets the `*-thanos-discovery` Service, so enable `prometheus.thanosService` as well. Set `kind: GRPCRoute` when attaching to a gRPC Gateway listener.
 
 ```yaml
 prometheus:
