@@ -3459,6 +3459,11 @@ prometheusOperator:
       ##
       priorityClassName: ""
       ttlSecondsAfterFinished: 60
+      ## Maximum active time, in seconds, for each certificate creation and webhook patch Job.
+      ## Set a positive integer or leave null for no Job deadline.
+      activeDeadlineSeconds: null
+      ## Retry limit for each Job. Set to zero to disable retries or leave null for the Kubernetes default (6).
+      backoffLimit: null
       annotations: {}
       #   argocd.argoproj.io/hook: PreSync
       #   argocd.argoproj.io/hook-delete-policy: HookSucceeded
@@ -3478,12 +3483,13 @@ prometheusOperator:
         runAsUser: 2000
         seccompProfile:
           type: RuntimeDefault
-      ## Service account for Prometheus Operator Webhook Job Patch to use.
+      ## ServiceAccount shared by the certificate creation and webhook patch Jobs.
       ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
       ##
       serviceAccount:
         create: true
         annotations: {}
+        ## Both Jobs use the mounted token to access the Kubernetes API.
         automountServiceAccountToken: true
 
     # Security context for create job container
