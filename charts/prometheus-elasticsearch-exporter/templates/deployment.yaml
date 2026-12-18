@@ -26,16 +26,22 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "elasticsearch-exporter.labels" . | nindent 8 }}
+        {{- include "elasticsearch-exporter.podLabels" . | nindent 8 }}
       {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.podAnnotations }}
+      {{- if or .Values.podAnnotations (and .Values.multiTarget.authModules (not .Values.multiTarget.existingSecret)) }}
       annotations:
+        {{- if and .Values.multiTarget.authModules (not .Values.multiTarget.existingSecret) }}
+        checksum/config: {{ include "elasticsearch-exporter.multiTarget.config" . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
     spec:
       serviceAccountName: {{ template "elasticsearch-exporter.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
 {{- if .Values.priorityClassName }}
       priorityClassName: "{{ .Values.priorityClassName }}"
 {{- end }}
@@ -116,6 +122,21 @@ spec:
                     {{- if .Values.es.ilm }}
                     "--collector.ilm",
                     {{- end }}
+                    {{- if .Values.es.health_report }}
+                    "--collector.health-report",
+                    {{- end }}
+                    {{- if .Values.es.tasks }}
+                    "--collector.tasks",
+                    {{- with .Values.es.tasks_actions }}
+                    {{ printf "--tasks.actions=%s" . | quote }},
+                    {{- end }}
+                    {{- end }}
+                    {{- with .Values.es.node }}
+                    {{ printf "--es.node=%s" . | quote }},
+                    {{- end }}
+                    {{- with .Values.es.clusterinfo_interval }}
+                    {{ printf "--es.clusterinfo.interval=%s" . | quote }},
+                    {{- end }}
                     "--es.timeout={{ .Values.es.timeout }}",
                     {{- if .Values.es.sslSkipVerify }}
                     "--es.ssl-skip-verify",
@@ -126,6 +147,9 @@ spec:
                     "--es.client-cert={{ .Values.es.ssl.client.pemPath }}",
                     "--es.client-private-key={{ .Values.es.ssl.client.keyPath }}",
                     {{- end }}
+                    {{- end }}
+                    {{- if include "elasticsearch-exporter.multiTarget.secretName" . }}
+                    "--config.file=/etc/elasticsearch_exporter/{{ .Values.multiTarget.existingSecretKey }}",
                     {{- end }}
                     {{- range .Values.extraArgs }}
                     {{ . | quote }},
@@ -151,12 +175,24 @@ spec:
           readinessProbe:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           {{- end }}
+          {{- if kindIs "invalid" .Values.lifecycle }}
+          {{- if semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version }}
           lifecycle:
             preStop:
-              exec:
-                command: ["/bin/sleep", "20"]
-          {{- if or (and .Values.es.ssl.enabled (eq .Values.es.ssl.useExistingSecrets false)) (not (empty .Values.secretMounts)) (not (empty .Values.extraVolumeMounts)) }}
+              sleep:
+                seconds: 20
+          {{- end }}
+          {{- else if .Values.lifecycle }}
+          lifecycle:
+            {{- toYaml .Values.lifecycle | nindent 12 }}
+          {{- end }}
+          {{- if or (and .Values.es.ssl.enabled (eq .Values.es.ssl.useExistingSecrets false)) (not (empty .Values.secretMounts)) (not (empty .Values.extraVolumeMounts)) (include "elasticsearch-exporter.multiTarget.secretName" .) }}
           volumeMounts:
+            {{- if include "elasticsearch-exporter.multiTarget.secretName" . }}
+            - mountPath: /etc/elasticsearch_exporter
+              name: config
+              readOnly: true
+            {{- end }}
             {{- if and .Values.es.ssl.enabled (eq .Values.es.ssl.useExistingSecrets false) }}
             - mountPath: /ssl
               name: ssl
@@ -192,8 +228,13 @@ spec:
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if or (and .Values.es.ssl.enabled (eq .Values.es.ssl.useExistingSecrets false)) (not (empty .Values.secretMounts)) (not (empty .Values.extraVolumes)) }}
+      {{- if or (and .Values.es.ssl.enabled (eq .Values.es.ssl.useExistingSecrets false)) (not (empty .Values.secretMounts)) (not (empty .Values.extraVolumes)) (include "elasticsearch-exporter.multiTarget.secretName" .) }}
       volumes:
+        {{- with include "elasticsearch-exporter.multiTarget.secretName" . }}
+        - name: config
+          secret:
+            secretName: {{ . }}
+        {{- end }}
         {{- if and .Values.es.ssl.enabled (eq .Values.es.ssl.useExistingSecrets false) }}
         - name: ssl
           secret:

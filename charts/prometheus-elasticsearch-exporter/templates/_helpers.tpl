@@ -131,6 +131,16 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Pod labels: the common labels without helm.sh/chart. That label carries the chart version, so
+including it in the pod template recreates the pod on every chart upgrade, even when nothing
+about the workload changed.
+*/}}
+{{- define "elasticsearch-exporter.podLabels" }}
+{{- $podLabels := (include "elasticsearch-exporter.labels" . | fromYaml) }}
+{{- omit $podLabels "helm.sh/chart" | toYaml }}
+{{- end }}
+
+{{/*
 Create the name of the service account to use
 */}}
 {{- define "elasticsearch-exporter.serviceAccountName" -}}
@@ -139,4 +149,23 @@ Create the name of the service account to use
 {{- else -}}
     {{ default "default" .Values.serviceAccount.name }}
 {{- end -}}
+{{- end -}}
+
+{{/*
+Name of the Secret holding the exporter config file (--config.file) for multi-target scraping.
+Empty when multi-target auth modules are not configured.
+*/}}
+{{- define "elasticsearch-exporter.multiTarget.secretName" -}}
+{{- if .Values.multiTarget.existingSecret -}}
+{{- tpl .Values.multiTarget.existingSecret . -}}
+{{- else if .Values.multiTarget.authModules -}}
+{{- printf "%s-config" (include "elasticsearch-exporter.fullname" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Exporter config file for multi-target scraping (auth modules), shared by the Secret and the checksum annotation.
+*/}}
+{{- define "elasticsearch-exporter.multiTarget.config" -}}
+{{- dict "auth_modules" .Values.multiTarget.authModules | toYaml -}}
 {{- end -}}

@@ -48,6 +48,9 @@ spec:
         imagePullPolicy: {{ $global.Values.image.pullPolicy }}
         args:
         - '--smartctl.path={{ $config.smartctl_location }}'
+{{- if not (hasKey ($item.extraArgs | default dict) "smartctl.powermode-check") }}
+        - '--smartctl.powermode-check={{ $config.smartctl_powermode_check }}'
+{{- end }}
         - '--smartctl.interval={{ $config.collect_not_more_than_period }}'
 {{- if $config.device_exclude }}
         - '--smartctl.device-exclude={{ $config.device_exclude }}'
@@ -61,7 +64,19 @@ spec:
         - '--web.listen-address={{ $config.bind_to }}'
         - '--web.telemetry-path={{ $config.url_path }}'
         {{- range $key, $value := $item.extraArgs }}
+        {{- if kindIs "bool" $value }}
+        {{- if $value }}
+        - '--{{ $key }}'
+        {{- else }}
+        - '--no-{{ $key }}'
+        {{- end }}
+        {{- else if kindIs "slice" $value }}
+        {{- range $v := $value }}
+        - '--{{ $key }}={{ $v }}'
+        {{- end }}
+        {{- else }}
         - '--{{ $key }}={{ $value }}'
+        {{- end }}
         {{- end }}
         name: main
         securityContext:
@@ -76,6 +91,11 @@ spec:
         volumeMounts:
         - mountPath: /hostdev
           name: dev
+{{- if ne $global.Values.drivedb "" }}
+        - name: config-volume
+          mountPath: /etc/smart_drivedb.h
+          subPath: smart_drivedb.h
+{{- end }}
       dnsPolicy: ClusterFirst
       hostNetwork: {{ $item.hostNetwork }}
       {{- if $item.priorityClassName }}
@@ -87,6 +107,11 @@ spec:
       - hostPath:
           path: /dev
         name: dev
+{{- if ne $global.Values.drivedb "" }}
+      - name: config-volume
+        configMap:
+          name: {{ template "prometheus-smartctl-exporter.fullname" $global }}-drivedb
+{{- end }}
     {{- with $item.nodeSelector }}
       nodeSelector:
 {{ toYaml . | indent 8 }}

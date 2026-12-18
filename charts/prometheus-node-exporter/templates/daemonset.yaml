@@ -104,11 +104,14 @@ spec:
             - --path.sysfs=/host/sys
             {{- if .Values.hostRootFsMount.enabled }}
             - --path.rootfs=/host/root
-            {{- if semverCompare ">=1.4.0-0" (coalesce .Values.version .Values.image.tag .Chart.AppVersion) }}
+            {{- if semverCompare ">=1.4.0-0" (include "prometheus-node-exporter.appSemver" .) }}
             - --path.udev.data=/host/root/run/udev/data
             {{- end }}
             {{- end }}
             - --web.listen-address=[$(HOST_IP)]:{{ $servicePort }}
+            {{- with .Values.defaultArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
             {{- with .Values.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -190,7 +193,7 @@ spec:
               {{- with .Values.hostProcFsMount.mountPropagation }}
               mountPropagation: {{ . }}
               {{- end }}
-              readOnly:  true
+              readOnly: true
             - name: sys
               mountPath: /host/sys
               {{- with .Values.hostSysFsMount.mountPropagation }}

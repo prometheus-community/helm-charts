@@ -72,7 +72,8 @@ crds:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Assign custom affinity rules to the upgrade-crd job
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
@@ -317,6 +318,7 @@ defaultRules:
   node:
     fsSelector: 'fstype!=""'
     # fsSelector: 'fstype=~"ext[234]|btrfs|xfs|zfs"'
+    diskDeviceSelector: 'device=~"(/dev/)?(mmcblk.p.+|nvme.+|rbd.+|sd.+|vd.+|xvd.+|dm-.+|md.+|dasd.+)"'
 
   ## Disabled PrometheusRule alerts
   disabled: {}
@@ -678,7 +680,7 @@ alertmanager:
   # Be aware that this is an early beta of this feature,
   # kube-prometheus-stack does not guarantee this works and is subject to change.
   # Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
-  # [[ref]](https://gateway-api.sigs.k8s.io/reference/spec/#gateway.networking.k8s.io%2fv1alpha2)
+  # [[ref]](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#gatewaynetworkingk8siov1alpha2)
   route:
     main:
       # -- Enables or disables the route
@@ -892,6 +894,12 @@ alertmanager:
       clientIP:
         timeoutSeconds: 10800
 
+    ## Preference for routing traffic to the Service's endpoints, e.g. PreferClose to keep traffic in the client's zone
+    ## Requires Kubernetes >= 1.31; newer versions also accept PreferSameZone and PreferSameNode. Not rendered when empty
+    ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#traffic-distribution
+    ##
+    trafficDistribution: ""
+
     ## Service type
     ##
     type: ClusterIP
@@ -941,6 +949,11 @@ alertmanager:
     ##
     additionalLabels: {}
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -960,6 +973,12 @@ alertmanager:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -1030,7 +1049,7 @@ alertmanager:
     image:
       registry: quay.io
       repository: prometheus/alertmanager
-      tag: v0.34.0
+      tag: v0.35.1-distroless
       sha: ""
       pullPolicy: IfNotPresent
 
@@ -1044,9 +1063,11 @@ alertmanager:
     ##
     secrets: []
 
-    ## If false then the user will opt out of automounting API credentials.
+    ## Whether to mount a service account token into the Alertmanager Pods.
+    ## Alertmanager and its config-reloader do not call the Kubernetes API, so no token is mounted by default.
+    ## Set to true if you add containers to the Pods that need API credentials.
     ##
-    automountServiceAccountToken: true
+    automountServiceAccountToken: false
 
     ## ConfigMaps is a list of ConfigMaps in the same namespace as the Alertmanager object, which shall be mounted into the Alertmanager Pods.
     ## The ConfigMaps are mounted into /etc/alertmanager/configmaps/.
@@ -1104,6 +1125,14 @@ alertmanager:
     ## Example with select a global alertmanagerconfig
     # alertmanagerConfiguration:
     #   name: global-alertmanager-Configuration
+
+    ## Defines how the operator handles AlertmanagerConfig resources that reference the
+    ## Alertmanager container's filesystem rather than a secret key, such as a Telegram receiver
+    ## using botTokenFile. Anyone able to create an AlertmanagerConfig could otherwise read files
+    ## out of the container. One of AllowAll, FromAlertmanagerConfigMatcherStrategy or DenyAll.
+    ## Leave empty to use the operator's own default.
+    ##
+    alertmanagerConfigFileSystemMode: ""
 
     ## Defines the strategy used by AlertmanagerConfig objects to match alerts. eg:
     ##
@@ -1169,7 +1198,8 @@ alertmanager:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -1249,7 +1279,7 @@ alertmanager:
     dnsPolicy: ""
 
     ## Enable hostNetwork for Alertmanager.
-    hostNetwork: false
+    hostNetwork: ~
 
     ## ListenLocal makes the Alertmanager server listen on loopback, so that it does not bind against the Pod IP.
     ## Note this is only for the Alertmanager UI, not the gossip communication.
@@ -1261,7 +1291,7 @@ alertmanager:
     containers: []
     # containers:
     # - name: oauth-proxy
-    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.4
+    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     #   args:
     #   - --upstream=http://127.0.0.1:9093
     #   - --http-address=0.0.0.0:8081
@@ -1325,6 +1355,14 @@ alertmanager:
     ## ForceEnableClusterMode ensures Alertmanager does not deactivate the cluster mode when running with a single replica.
     ## Use case is e.g. spanning an Alertmanager cluster across Kubernetes clusters with a single replica in each.
     forceEnableClusterMode: false
+
+    ## Automatic GOMEMLIMIT configuration (--auto-gomemlimit flags). Requires Alertmanager >= v0.35.0.
+    ## ratio must be greater than 0 and less than or equal to 1.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.AutoGomemlimitSpec
+    autoGomemlimit: {}
+    #   enabled: true
+    #   ratio: "0.9"
+    #   refreshInterval: 1m
 
     ## Minimum number of seconds for which a newly created pod should be ready without any of its container crashing for it to
     ## be considered available. Defaults to 0 (pod will be considered available as soon as it is ready).
@@ -1762,6 +1800,11 @@ kubeApiServer:
         name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
         key: token
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -1782,6 +1825,12 @@ kubeApiServer:
     ##
     labelValueLengthLimit: 0
 
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
+
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
     proxyUrl: ""
@@ -1799,6 +1848,13 @@ kubeApiServer:
       # Drop excessively noisy apiserver buckets.
       - action: drop
         regex: (etcd_request|apiserver_request_slo|apiserver_request_sli|apiserver_request)_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|20|40|45|50)(\.0)?
+        sourceLabels:
+          - __name__
+          - le
+      # Drop every other bucket of the watch event dispatch histogram (Kubernetes 1.37+),
+      # keeping 0.0001, 0.001, 0.01, 0.1, 1, 5 and +Inf.
+      - action: drop
+        regex: apiserver_watch_events_dispatch_duration_seconds_bucket;(0\.0005|0\.005|0\.025|0\.05|0\.25|0\.5|2\.5)
         sourceLabels:
           - __name__
           - le
@@ -1870,6 +1926,11 @@ kubelet:
     ## For more details see: https://github.com/prometheus-community/helm-charts/pull/5063#issuecomment-2545374849
     trackTimestampsStaleness: true
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -1889,6 +1950,12 @@ kubelet:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -1958,10 +2025,12 @@ kubelet:
       - sourceLabels: [__name__]
         action: drop
         regex: 'container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)'
-      # Drop less useful / always zero container memory metrics.
+      # Drop less useful container memory metrics. container_memory_swap is kept because the
+      # k8s.rules.container_memory_swap recording rule and the "Memory Usage (Swap)" columns
+      # of the Compute Resources dashboards are built on it.
       - sourceLabels: [__name__]
         action: drop
-        regex: 'container_memory_(mapped_file|swap)'
+        regex: 'container_memory_mapped_file'
       # Drop less useful container process metrics.
       - sourceLabels: [__name__]
         action: drop
@@ -2135,6 +2204,11 @@ kubeControllerManager:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2154,6 +2228,12 @@ kubeControllerManager:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -2245,6 +2325,11 @@ coreDns:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2264,6 +2349,12 @@ coreDns:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -2339,6 +2430,11 @@ kubeDns:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2358,6 +2454,12 @@ kubeDns:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -2477,6 +2579,11 @@ kubeEtcd:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2496,6 +2603,12 @@ kubeEtcd:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -2596,6 +2709,11 @@ kubeScheduler:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2615,6 +2733,12 @@ kubeScheduler:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -2746,6 +2870,11 @@ kubeProxy:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2765,6 +2894,12 @@ kubeProxy:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -2881,15 +3016,18 @@ nodeExporter:
 ## Configuration for prometheus-node-exporter subchart
 ##
 prometheus-node-exporter:
+  ## Enable scraping via kubernetes-service-endpoints
+  ## Disabled by default as service monitor is enabled below
+  ##
+  prometheusScrape: false
+
   namespaceOverride: ""
   podLabels:
     ## Add the 'node-exporter' label to be used by serviceMonitor and podMonitor to match standard common usage in rules and grafana dashboards
     ##
     jobLabel: node-exporter
   releaseLabel: true
-  extraArgs:
-    - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
-    - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+  extraArgs: []
   service:
     portName: http-metrics
     ipDualStack:
@@ -2904,6 +3042,9 @@ prometheus-node-exporter:
 
   prometheus:
     monitor:
+      ## Enable scraping via service monitor
+      ## Disable to prevent duplication if you have enabled prometheusScrape above
+      #
       enabled: true
 
       jobLabel: jobLabel
@@ -2993,9 +3134,20 @@ prometheusOperator:
   strategy: {}
 
   ## Prometheus-Operator v0.39.0 and later support TLS natively.
+  ## The certificate comes from the Secret created either by the admission webhook patch job
+  ## (admissionWebhooks.enabled and admissionWebhooks.patch.enabled) or by cert-manager
+  ## (admissionWebhooks.certManager.enabled). With neither of those, the chart fails the render
+  ## rather than leave the operator pod in ContainerCreating waiting for a Secret nothing creates.
   ##
   tls:
     enabled: true
+    ## Name of a secret you manage yourself holding the operator's TLS material. It is always read
+    ## as a kubernetes.io/tls secret, so the keys must be tls.crt, tls.key and ca.crt, whatever the
+    ## admission webhook settings are. Leave empty to use the secret created by the admission
+    ## webhook patch job or by cert-manager, which is read under whichever keys created it.
+    ## Required when neither of those creates it, since the chart cannot otherwise know the
+    ## certificate exists.
+    secretName: ""
     # Value must match version names from https://pkg.go.dev/crypto/tls#pkg-constants
     tlsMinVersion: VersionTLS13
     # The default webhook port is 10250 in order to work out-of-the-box in GKE private clusters and avoid adding firewall rules.
@@ -3228,7 +3380,8 @@ prometheusOperator:
       ## Define which Nodes the Pods are scheduled on.
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
       ##
-      nodeSelector: {}
+      nodeSelector:
+        kubernetes.io/os: linux
 
       ## Tolerations for use with node taints
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
@@ -3280,28 +3433,45 @@ prometheusOperator:
           drop:
             - ALL
 
-      ## If false then the user will opt out of automounting API credentials.
+      ## The admission webhook only serves HTTPS and does not call the Kubernetes API, so no
+      ## service account token is mounted by default. Set to true if you add containers that need
+      ## API credentials.
       ##
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
 
     patch:
       enabled: true
       image:
         registry: ghcr.io
         repository: jkroepke/kube-webhook-certgen
-        tag: 1.8.8
+        tag: 1.11.2
         sha: ""
         pullPolicy: IfNotPresent
+      ## Type of the secret created by the certgen job. Requires kube-webhook-certgen 1.11.0 or newer.
+      ## kubernetes.io/tls stores the certificates as ca.crt, tls.crt and tls.key. An existing Opaque secret is
+      ## deleted and recreated as kubernetes.io/tls with the same certificates, keeping the legacy ca, cert and key entries.
+      ## Set to "" to keep the previous Opaque secret with ca, cert and key, e.g. when using an older certgen image.
+      ## Without cert-manager and the certgen job, the chart reads ca, cert and key from the <fullname>-admission secret.
+      ## A secret created by this job as kubernetes.io/tls only contains ca.crt, tls.crt and tls.key, so replace it
+      ## before disabling the job or the admission webhooks while prometheusOperator.tls.enabled is true.
+      ##
+      secretType: kubernetes.io/tls
       resources: {}
       ## Provide a priority class name to the webhook patching job
       ##
       priorityClassName: ""
       ttlSecondsAfterFinished: 60
+      ## Maximum active time, in seconds, for each certificate creation and webhook patch Job.
+      ## Set a positive integer or leave null for no Job deadline.
+      activeDeadlineSeconds: null
+      ## Retry limit for each Job. Set to zero to disable retries or leave null for the Kubernetes default (6).
+      backoffLimit: null
       annotations: {}
       #   argocd.argoproj.io/hook: PreSync
       #   argocd.argoproj.io/hook-delete-policy: HookSucceeded
       podAnnotations: {}
-      nodeSelector: {}
+      nodeSelector:
+        kubernetes.io/os: linux
       affinity: {}
       tolerations: []
 
@@ -3315,12 +3485,13 @@ prometheusOperator:
         runAsUser: 2000
         seccompProfile:
           type: RuntimeDefault
-      ## Service account for Prometheus Operator Webhook Job Patch to use.
+      ## ServiceAccount shared by the certificate creation and webhook patch Jobs.
       ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
       ##
       serviceAccount:
         create: true
         annotations: {}
+        ## Both Jobs use the mounted token to access the Kubernetes API.
         automountServiceAccountToken: true
 
     # Security context for create job container
@@ -3502,7 +3673,7 @@ prometheusOperator:
 
   kubeletService:
     ## If true, the operator will create and maintain a service for scraping kubelets
-    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/helm/prometheus-operator/README.md
+    ## ref: https://prometheus-operator.dev/docs/platform/operator/ (`-kubelet-service`)
     ##
     enabled: true
     namespace: kube-system
@@ -3517,6 +3688,9 @@ prometheusOperator:
 
   ## Extra arguments to pass to prometheusOperator
   # https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/operator.md
+  ## Disable the /debug/pprof endpoints of prometheus-operator (--disable-pprof)
+  disablePprof: false
+
   extraArgs: []
   #  - --labels="cluster=talos-cluster"
 
@@ -3533,6 +3707,11 @@ prometheusOperator:
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -3553,6 +3732,12 @@ prometheusOperator:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## Scrape timeout. If not set, the Prometheus default scrape timeout is used.
     scrapeTimeout: ""
@@ -3598,7 +3783,8 @@ prometheusOperator:
   ## Define which Nodes the Pods are scheduled on.
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
   ##
-  nodeSelector: {}
+  nodeSelector:
+    kubernetes.io/os: linux
 
   ## Tolerations for use with node taints
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
@@ -3693,6 +3879,8 @@ prometheusOperator:
     # if not set appVersion field from Chart.yaml is used
     tag: ""
     sha: ""
+    ## Use the distroless variant of the image (`<appVersion>-distroless`). Ignored when tag is set.
+    distroless: false
     pullPolicy: IfNotPresent
 
   ## Prometheus image to use for prometheuses managed by the operator
@@ -3720,6 +3908,8 @@ prometheusOperator:
       # if not set appVersion field from Chart.yaml is used
       tag: ""
       sha: ""
+      ## Use the distroless variant of the image (`<appVersion>-distroless`). Ignored when tag is set.
+      distroless: false
 
     # add prometheus config reloader liveness and readiness probe. Default: false
     enableProbe: false
@@ -3738,7 +3928,7 @@ prometheusOperator:
   thanosImage:
     registry: quay.io
     repository: thanos/thanos
-    tag: v0.42.4
+    tag: v0.42.5
     sha: ""
 
   ## Set a Label Selector to filter watched prometheus and prometheusAgent
@@ -3759,7 +3949,7 @@ prometheusOperator:
   secretFieldSelector: "type!=kubernetes.io/dockercfg,type!=helm.sh/release.v1"
 
   ## Feature gates to enable/disable operator features, rendered as --feature-gates=<key>=<value>.
-  ## See https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/feature-gates.md
+  ## See https://prometheus-operator.dev/docs/platform/operator/ (`-feature-gates`)
   ## Example:
   ##   featureGates:
   ##     PrometheusAgentDaemonSet: true
@@ -3835,13 +4025,33 @@ prometheus:
     ## The control-plane ServiceMonitors reference it by default, because ServiceMonitors can only
     ## authenticate through a Secret and Kubernetes no longer creates one automatically.
     ## The resulting token is long-lived and does not expire; disable this and set the
-    ## `authorization` values of the control-plane components if you manage the credential yourself.
+    ## `authorization` values of the control-plane components if you manage the credential yourself,
+    ## or enable `prometheus.controlPlaneScrapeClass` below to use the pod's projected token instead.
     ## Only rendered together with the service account, so it requires `prometheus.enabled` and
     ## `create` above. Leaving a control-plane component on the default `authorization` while the
     ## Secret is not rendered is a rendering error rather than a silently broken ServiceMonitor.
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#manually-create-an-api-token-for-a-serviceaccount
     ##
     createTokenSecret: true
+
+  ## Scrape class for the control-plane ServiceMonitors (kubelet, kubeApiServer, kubeControllerManager,
+  ## kubeScheduler, kubeEtcd, kubeProxy, coreDns and kubeDns), as an alternative to the Secret above.
+  ## When enabled, the class is appended to `prometheusSpec.scrapeClasses` and each control-plane
+  ## ServiceMonitor selects it in place of its `serviceMonitor.authorization`. A ServiceMonitor whose `serviceMonitor.scrapeClass` names a
+  ## different class keeps its own `authorization`.
+  ## The default authorization reads the Prometheus pod's projected service account token, which the
+  ## kubelet rotates, so no long-lived token is needed; set `serviceAccount.createTokenSecret` to false
+  ## once every control-plane component uses this class.
+  ## Only applies to this chart's Prometheus (`prometheus.enabled`). Other scrapers that read these
+  ## ServiceMonitors, such as Grafana Alloy, do not support scrape classes and still need the Secret.
+  ## ref: https://prometheus-operator.dev/docs/developer/scrapeclass/
+  ##
+  controlPlaneScrapeClass:
+    enabled: false
+    name: kube-prometheus-stack-control-plane
+    authorization:
+      type: Bearer
+      credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
 
   # Service for thanos service discovery on sidecar
   # Enable this can make Thanos Query can use
@@ -3856,6 +4066,12 @@ prometheus:
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
     ##
     externalTrafficPolicy: Cluster
+
+    ## Preference for routing traffic to the Service's endpoints, e.g. PreferClose to keep traffic in the client's zone
+    ## Requires Kubernetes >= 1.31; newer versions also accept PreferSameZone and PreferSameNode. Not rendered when empty
+    ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#traffic-distribution
+    ##
+    trafficDistribution: ""
 
     ## Service type
     ##
@@ -3934,6 +4150,12 @@ prometheus:
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
     ##
     externalTrafficPolicy: Cluster
+
+    ## Preference for routing traffic to the Service's endpoints, e.g. PreferClose to keep traffic in the client's zone
+    ## Requires Kubernetes >= 1.31; newer versions also accept PreferSameZone and PreferSameNode. Not rendered when empty
+    ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#traffic-distribution
+    ##
+    trafficDistribution: ""
 
     ## Service type
     ##
@@ -4021,6 +4243,12 @@ prometheus:
     sessionAffinityConfig:
       clientIP:
         timeoutSeconds: 10800
+
+    ## Preference for routing traffic to the Service's endpoints, e.g. PreferClose to keep traffic in the client's zone
+    ## Requires Kubernetes >= 1.31; newer versions also accept PreferSameZone and PreferSameNode. Not rendered when empty
+    ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#traffic-distribution
+    ##
+    trafficDistribution: ""
 
   ## Configuration for creating a separate Service for each statefulset Prometheus replica
   ##
@@ -4247,7 +4475,7 @@ prometheus:
   # Be aware that this is an early beta of this feature,
   # kube-prometheus-stack does not guarantee this works and is subject to change.
   # Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
-  # [[ref]](https://gateway-api.sigs.k8s.io/reference/spec/#gateway.networking.k8s.io%2fv1alpha2)
+  # [[ref]](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#gatewaynetworkingk8siov1alpha2)
   route:
     main:
       # -- Enables or disables the route
@@ -4410,6 +4638,11 @@ prometheus:
     ##
     additionalLabels: {}
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -4429,6 +4662,12 @@ prometheus:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## scheme: HTTP scheme to use for scraping. Can be used with `tlsConfig` for example if using istio mTLS.
     scheme: ""
@@ -4596,7 +4835,7 @@ prometheus:
     image:
       registry: quay.io
       repository: prometheus/prometheus
-      tag: v3.14.0-distroless
+      tag: v3.17.0-distroless
       sha: ""
       pullPolicy: IfNotPresent
 
@@ -4647,6 +4886,12 @@ prometheus:
     ##
     enableRemoteWriteReceiver: false
 
+    ## Store additional time series for each scrape: scrape_timeout_seconds, scrape_sample_limit and
+    ## scrape_body_size_bytes. Useful for seeing how close targets are to their configured limits.
+    ## Uses the operator default when left unset (~). Requires Prometheus >= v2.32.0.
+    ##
+    extraScrapeMetrics: ~
+
     ## Name of the external label used to denote replica name
     ##
     replicaExternalLabelName: ""
@@ -4670,7 +4915,8 @@ prometheus:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Secrets is a list of Secrets in the same namespace as the Prometheus object, which shall be mounted into the Prometheus Pods.
     ## The Secrets are mounted into /etc/prometheus/secrets/. Secrets changes after initial creation of a Prometheus object are not
@@ -4688,6 +4934,11 @@ prometheus:
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#queryspec
     ##
     query: {}
+
+    ## Minimum number of rule ConfigMap volumes mounted in each Prometheus Pod. Reserving volumes avoids a Pod rollout
+    ## when the number of generated rule ConfigMaps changes within this minimum. Operator default is 3; 0 mounts only the
+    ## generated ConfigMaps. Not used in agent mode.
+    ruleConfigMapsMinimumCount: ~
 
     ## If nil, select own namespace. Namespaces to be selected for PrometheusRules discovery.
     ruleNamespaceSelector: {}
@@ -5131,7 +5382,7 @@ prometheus:
     containers: []
     # containers:
     # - name: oauth-proxy
-    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.4
+    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     #   args:
     #   - --upstream=http://127.0.0.1:9090
     #   - --http-address=0.0.0.0:8081
@@ -5371,8 +5622,23 @@ prometheus:
   #      - nodes/proxy
   #    verbs: [ "get", "list", "watch" ]
 
-  additionalServiceMonitors: []
-  ## Name of the ServiceMonitor to create
+  ## Additional ServiceMonitors to deploy as a list or map.
+  ## Maps allow individual monitors and their fields to be merged across values files.
+  ## Set a map entry to null to remove it when overriding values.
+  ## The map key is used as the name unless an explicit name is set.
+  ## Nested lists such as endpoints are replaced when overridden.
+  ##
+  additionalServiceMonitors: null
+  ## Map example:
+  #   example-service:
+  #     selector:
+  #       matchLabels:
+  #         app: example-service
+  #     endpoints:
+  #       - port: metrics
+
+  ## List example and available fields:
+  ## Name of the ServiceMonitor to create (required for list entries)
   ##
   # - name: ""
 
@@ -5502,8 +5768,23 @@ prometheus:
     # attachMetadata:
     #   node: true
 
-  additionalPodMonitors: []
-  ## Name of the PodMonitor to create
+  ## Additional PodMonitors to deploy as a list or map.
+  ## Maps allow individual monitors and their fields to be merged across values files.
+  ## Set a map entry to null to remove it when overriding values.
+  ## The map key is used as the name unless an explicit name is set.
+  ## Nested lists such as podMetricsEndpoints are replaced when overridden.
+  ##
+  additionalPodMonitors: null
+  ## Map example:
+  #   example-pod:
+  #     selector:
+  #       matchLabels:
+  #         app: example-pod
+  #     podMetricsEndpoints:
+  #       - port: metrics
+
+  ## List example and available fields:
+  ## Name of the PodMonitor to create (required for list entries)
   ##
   # - name: ""
 
@@ -5588,6 +5869,11 @@ thanosRuler:
     create: true
     name: ""
     annotations: {}
+    ## The ThanosRuler resource has no automountServiceAccountToken field, so the ThanosRuler Pods
+    ## follow this ServiceAccount setting. Thanos Ruler and its config-reloader sidecar do not call
+    ## the Kubernetes API, so no token is mounted by default. Set to true if you add containers that
+    ## need API credentials.
+    automountServiceAccountToken: false
 
   ## Configure pod disruption budgets for ThanosRuler
   ## ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget
@@ -5634,7 +5920,7 @@ thanosRuler:
   # Be aware that this is an early beta of this feature,
   # kube-prometheus-stack does not guarantee this works and is subject to change.
   # Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
-  # [[ref]](https://gateway-api.sigs.k8s.io/reference/spec/#gateway.networking.k8s.io%2fv1alpha2)
+  # [[ref]](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#gatewaynetworkingk8siov1alpha2)
   route:
     main:
       # -- Enables or disables the route
@@ -5740,6 +6026,11 @@ thanosRuler:
     ##
     additionalLabels: {}
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -5759,6 +6050,12 @@ thanosRuler:
     ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
     ##
     labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
     ##
@@ -5815,7 +6112,7 @@ thanosRuler:
     image:
       registry: quay.io
       repository: thanos/thanos
-      tag: v0.42.4
+      tag: v0.42.5
       sha: ""
 
     ## Namespaces to be selected for PrometheusRules discovery.
@@ -5988,7 +6285,8 @@ thanosRuler:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/

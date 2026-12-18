@@ -1,6 +1,9 @@
 {{- $namespace := printf "%s" (include "kube-prometheus-stack.namespace" .) }}
 {{- $defaultKubeletSvcName := printf "%s-kubelet" (include "kube-prometheus-stack.fullname" .) }}
 {{- if .Values.prometheusOperator.enabled }}
+{{- if and .Values.prometheusOperator.tls.enabled (not .Values.prometheusOperator.tls.secretName) (not .Values.prometheusOperator.admissionWebhooks.certManager.enabled) (not (and .Values.prometheusOperator.admissionWebhooks.enabled .Values.prometheusOperator.admissionWebhooks.patch.enabled)) }}
+{{- fail "prometheusOperator.tls.enabled is true, but neither the certgen job (prometheusOperator.admissionWebhooks.enabled and prometheusOperator.admissionWebhooks.patch.enabled) nor cert-manager (prometheusOperator.admissionWebhooks.certManager.enabled) is enabled to create the TLS secret. Set prometheusOperator.tls.secretName to an existing kubernetes.io/tls secret, or set prometheusOperator.tls.enabled=false." }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,7 +32,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "kube-prometheus-stack.prometheus-operator.labels" . | nindent 8 }}
+        {{- include "kube-prometheus-stack.prometheus-operator.podLabels" . | nindent 8 }}
 {{- if .Values.prometheusOperator.podLabels }}
 {{ toYaml .Values.prometheusOperator.podLabels | indent 8 }}
 {{- end }}
@@ -50,10 +53,16 @@ spec:
           {{- $configReloaderRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.prometheusConfigReloader.image.registry -}}
           {{- $operatorRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.image.registry -}}
           {{- $thanosRegistry := .Values.global.imageRegistry | default .Values.prometheusOperator.thanosImage.registry -}}
+          {{- $operatorTag := .Chart.AppVersion -}}
+          {{- if .Values.prometheusOperator.image.distroless }}{{ $operatorTag = printf "%s-distroless" .Chart.AppVersion }}{{ end -}}
+          {{- with .Values.prometheusOperator.image.tag }}{{ $operatorTag = . }}{{ end -}}
+          {{- $configReloaderTag := .Chart.AppVersion -}}
+          {{- if .Values.prometheusOperator.prometheusConfigReloader.image.distroless }}{{ $configReloaderTag = printf "%s-distroless" .Chart.AppVersion }}{{ end -}}
+          {{- with .Values.prometheusOperator.prometheusConfigReloader.image.tag }}{{ $configReloaderTag = . }}{{ end -}}
           {{- if .Values.prometheusOperator.image.sha }}
-          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ .Values.prometheusOperator.image.tag | default .Chart.AppVersion }}@sha256:{{ .Values.prometheusOperator.image.sha }}"
+          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ $operatorTag }}@sha256:{{ .Values.prometheusOperator.image.sha }}"
           {{- else }}
-          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ .Values.prometheusOperator.image.tag | default .Chart.AppVersion }}"
+          image: "{{ $operatorRegistry }}/{{ .Values.prometheusOperator.image.repository }}:{{ $operatorTag }}"
           {{- end }}
           imagePullPolicy: "{{ .Values.prometheusOperator.image.pullPolicy }}"
           args:
@@ -94,9 +103,9 @@ spec:
             - --alertmanager-default-base-image={{ .Values.global.imageRegistry | default .Values.prometheusOperator.alertmanagerDefaultBaseImageRegistry }}/{{ .Values.prometheusOperator.alertmanagerDefaultBaseImage }}
             {{- end }}
             {{- if .Values.prometheusOperator.prometheusConfigReloader.image.sha }}
-            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ .Values.prometheusOperator.prometheusConfigReloader.image.tag | default .Chart.AppVersion }}@sha256:{{ .Values.prometheusOperator.prometheusConfigReloader.image.sha }}
+            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ $configReloaderTag }}@sha256:{{ .Values.prometheusOperator.prometheusConfigReloader.image.sha }}
             {{- else }}
-            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ .Values.prometheusOperator.prometheusConfigReloader.image.tag | default .Chart.AppVersion }}
+            - --prometheus-config-reloader={{ $configReloaderRegistry }}/{{ .Values.prometheusOperator.prometheusConfigReloader.image.repository }}:{{ $configReloaderTag }}
             {{- end }}
             - --config-reloader-cpu-request={{ (((.Values.prometheusOperator.prometheusConfigReloader.resources).requests).cpu) | default 0 }}
             - --config-reloader-cpu-limit={{ (((.Values.prometheusOperator.prometheusConfigReloader.resources).limits).cpu) | default 0 }}
@@ -146,13 +155,16 @@ spec:
             {{- end }}
             {{- if .Values.prometheusOperator.tls.enabled }}
             - --web.enable-tls=true
-            - --web.cert-file=/cert/{{ if .Values.prometheusOperator.admissionWebhooks.certManager.enabled }}tls.crt{{ else }}cert{{ end }}
-            - --web.key-file=/cert/{{ if .Values.prometheusOperator.admissionWebhooks.certManager.enabled }}tls.key{{ else }}key{{ end }}
+            - --web.cert-file=/cert/{{ if include "kube-prometheus-stack.prometheus-operator.tlsSecretKeys" . }}tls.crt{{ else }}cert{{ end }}
+            - --web.key-file=/cert/{{ if include "kube-prometheus-stack.prometheus-operator.tlsSecretKeys" . }}tls.key{{ else }}key{{ end }}
             - --web.listen-address=:{{ .Values.prometheusOperator.tls.internalPort }}
             - --web.tls-min-version={{ .Values.prometheusOperator.tls.tlsMinVersion }}
             {{- else }}
             - --web.enable-tls=false
             - --web.listen-address=:8080
+            {{- end }}
+            {{- if .Values.prometheusOperator.disablePprof }}
+            - --disable-pprof
             {{- end }}
             {{- with .Values.prometheusOperator.extraArgs }}
             {{- tpl (toYaml .) $ | nindent 12 }}
@@ -216,7 +228,7 @@ spec:
         - name: tls-secret
           secret:
             defaultMode: 420
-            secretName: {{ template "kube-prometheus-stack.fullname" . }}-admission
+            secretName: {{ .Values.prometheusOperator.tls.secretName | default (printf "%s-admission" (include "kube-prometheus-stack.fullname" .)) }}
         {{- end }}
         {{- with .Values.prometheusOperator.extraVolumes }}
         {{- toYaml . | nindent 8 }}

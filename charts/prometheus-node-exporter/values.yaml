@@ -1,6 +1,10 @@
 # Default values for prometheus-node-exporter.
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
+
+# Prometheus scrape service annotation flag
+prometheusScrape: true
+
 image:
   registry: quay.io
   repository: prometheus/node-exporter
@@ -47,7 +51,7 @@ kubeRBACProxy:
   image:
     registry: quay.io
     repository: brancz/kube-rbac-proxy
-    tag: v0.22.1
+    tag: v0.23.1
     sha: ""
     pullPolicy: IfNotPresent
 
@@ -59,7 +63,13 @@ kubeRBACProxy:
   ## Specify security settings for a Container
   ## Allows overrides and additional options compared to (Pod) securityContext
   ## Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
-  containerSecurityContext: {}
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+    seccompProfile:
+      type: RuntimeDefault
 
   # Specify the port used for the Node exporter container (upstream port)
   port: 8100
@@ -146,8 +156,8 @@ service:
   listenOnAllInterfaces: true
 
   ## Additional annotations and labels for the service
-  annotations:
-    prometheus.io/scrape: "true"
+  annotations: {}
+
   labels: {}
 
   ## Dual stack settings for the service
@@ -366,10 +376,15 @@ securityContext:
   runAsUser: 65534
 
 containerSecurityContext:
+  allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
-  # capabilities:
-  #   add:
-  #   - SYS_TIME
+  capabilities:
+    drop:
+    - ALL
+    # add:
+    # - SYS_TIME
+  seccompProfile:
+    type: RuntimeDefault
 
 rbac:
   ## If true, create & use RBAC resources
@@ -487,11 +502,16 @@ terminationMessageParams:
 ## Assign a PriorityClassName to pods if set
 # priorityClassName: ""
 
-## Additional container arguments
+## Container arguments the chart sets by default. extraArgs are added after them, so
+## override this list only to change or drop a default.
 ##
-extraArgs:
+defaultArgs:
   - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
   - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+
+## Additional container arguments, added after defaultArgs
+##
+extraArgs: []
 # - --collector.diskstats.ignored-devices=^(ram|loop|fd|(h|s|v)d[a-z]|nvme\\d+n\\d+p)\\d+$
 # - --collector.textfile.directory=/run/prometheus
 
@@ -581,7 +601,7 @@ livenessProbe:
   initialDelaySeconds: 0
   periodSeconds: 10
   successThreshold: 1
-  timeoutSeconds: 1
+  timeoutSeconds: 5
 
 ## Readiness probe
 ##
@@ -593,7 +613,7 @@ readinessProbe:
   initialDelaySeconds: 0
   periodSeconds: 10
   successThreshold: 1
-  timeoutSeconds: 1
+  timeoutSeconds: 5
 
 # Enable vertical pod autoscaler support for prometheus-node-exporter
 verticalPodAutoscaler:
@@ -650,5 +670,7 @@ extraVolumeMounts: []
   #   mountPath: /extra
   #   readOnly: true
 
-# Override version of app, required if image.tag is defined and does not follow semver
+# Override app version for feature gates when image.tag is not a plain semver
+# (for example "latest"). Digests and full image refs in image.tag are normalized
+# automatically for comparison; use image.digest when pinning with registry/repository.
 version: ""

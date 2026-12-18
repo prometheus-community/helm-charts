@@ -80,13 +80,15 @@ hostAliases: []
   #   - "foo.remote"
   #   - "bar.remote"
 securityContext:
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  runAsUser: 65534
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+  readOnlyRootFilesystem: true
   runAsNonRoot: true
+  runAsUser: 65534
   runAsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
 
 additionalPeers: []
 
@@ -99,17 +101,20 @@ extraInitContainers: []
 ##
 extraContainers: []
 
-containerPortName: &containerPortName http
+containerPortName: http
 
 livenessProbe:
   httpGet:
-    path: /
-    port: *containerPortName
+    path: /-/healthy
+    port: http
+  periodSeconds: 10
+  initialDelaySeconds: 2
 
 readinessProbe:
   httpGet:
-    path: /
-    port: *containerPortName
+    path: /-/ready
+    port: http
+  periodSeconds: 10
 
 service:
   annotations: {}
@@ -312,6 +317,7 @@ topologySpreadConstraints: []
   #       app.kubernetes.io/instance: alertmanager
 
 statefulSet:
+  labels: {}
   annotations: {}
 
 ## Minimum number of seconds for which a newly created pod should be ready without any of its container crashing for it to
@@ -352,6 +358,12 @@ persistence:
   ## set, choosing the default provisioner.
   ##
   # storageClass: "-"
+
+  ## Name of an existing VolumeAttributesClass for the PVC. Omitted when empty.
+  ## Requires VolumeAttributesClass support in the Kubernetes cluster and CSI driver.
+  ## Ref: https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/
+  volumeAttributesClassName: ""
+
   accessModes:
     - ReadWriteOnce
   size: 50Mi
@@ -362,7 +374,7 @@ persistence:
 
 configAnnotations: {}
   ## For example if you want to provide private data from a secret vault
-  ## https://github.com/banzaicloud/bank-vaults/tree/main/charts/vault-secrets-webhook
+  ## https://github.com/bank-vaults/vault-secrets-webhook/tree/main/deploy/charts/vault-secrets-webhook
   ## P.s.: Add option `configMapMutation: true` for vault-secrets-webhook
   # vault.security.banzaicloud.io/vault-role: "admin"
   # vault.security.banzaicloud.io/vault-addr: "https://vault.vault.svc.cluster.local:8200"
@@ -397,7 +409,7 @@ config:
 configmapReload:
   ## If false, the configmap-reload container will not be deployed
   ##
-  enabled: false
+  enabled: true
 
   ## configmap-reload container name
   ##
@@ -407,27 +419,43 @@ configmapReload:
   ##
   image:
     repository: quay.io/prometheus-operator/prometheus-config-reloader
-    tag: v0.94.0
+    tag: v0.96.0
     pullPolicy: IfNotPresent
 
-  # containerPort: 9533
+  containerPort: 8080
 
   ## configmap-reload resource requests and limits
-  ## Ref: http://kubernetes.io/docs/user-guide/compute-resources/
+  ## Ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
   ##
   resources: {}
+    # We usually recommend not to specify default resources and to leave this as a conscious
+    # choice for the user. This also increases chances charts run on environments with little
+    # resources, such as Minikube. If you do want to specify resources, uncomment the following
+    # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+    # limits:
+    #   cpu: 10m
+    #   memory: 50Mi
+    # requests:
+    #   cpu: 10m
+    #   memory: 50Mi
 
-  livenessProbe: {}
-    # httpGet:
-    #   path: /healthz
-    #   port: 8080
-    #   scheme: HTTP
-  readinessProbe: {}
-    # httpGet:
-    #   path: /healthz
-    #   port: 8080
-    #   scheme: HTTP
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: metrics
+      scheme: HTTP
+    periodSeconds: 10
+    initialDelaySeconds: 2
 
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: metrics
+      scheme: HTTP
+    periodSeconds: 10
+
+  ## Additional config reloader arguments. Use lists for repeatable flags.
+  ## For example: watched-dir: ["/etc/alertmanager", "/etc/alertmanager/secrets"]
   extraArgs: {}
 
   ## Optionally specify extra list of additional volumeMounts
@@ -441,14 +469,16 @@ configmapReload:
     # - name: FOO
     #   value: BAR
 
-  securityContext: {}
-    # capabilities:
-    #   drop:
-    #   - ALL
-    # readOnlyRootFilesystem: true
-    # runAsUser: 65534
-    # runAsNonRoot: true
-    # runAsGroup: 65534
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
 
 templates: {}
 #   alertmanager.tmpl: |-
@@ -499,3 +529,21 @@ verticalPodAutoscaler:
 extraPodConfigs: {}
   # dnsPolicy: ClusterFirstWithHostNet
   # hostNetwork: true
+
+## Extra manifests to deploy. Can be of type dict or list.
+## If dict, keys are ignored and only values are used.
+## Items contained within extraManifests can be defined as dict or string and are passed through tpl.
+extraManifests: null
+  # - apiVersion: v1
+  #   kind: ConfigMap
+  #   metadata:
+  #     name: alertmanager-extra
+  #   data:
+  #     extra-data: "value"
+  #
+  # can also be defined as a string, useful for templating field names
+  # - |
+  #   apiVersion: v1
+  #   kind: ConfigMap
+  #   metadata:
+  #     name: {{ .Release.Name }}-extra
