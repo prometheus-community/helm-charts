@@ -61,13 +61,12 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
-Return the correct image registry.
+Return the image repository, prefixed with its registry if set. Takes an image map.
 */}}
 {{- define "yet-another-cloudwatch-exporter.image.repository" -}}
-  {{- $registry := .Values.image.registry -}}
-  {{- if $registry -}}
-    {{- printf "%s/%s" $registry .Values.image.repository -}}
+  {{- if .registry -}}
+    {{- printf "%s/%s" .registry .repository -}}
   {{- else -}}
-    {{- printf "%s" .Values.image.repository -}}
+    {{- printf "%s" .repository -}}
   {{- end }}
 {{- end -}}
