@@ -132,25 +132,6 @@ Timeouts are only rendered for `kind: HTTPRoute`. They do not apply to generated
 
 This requires Gateway API CRDs that support HTTPRoute timeouts (available in the Standard channel since v1.2.0) and a Gateway controller that supports the corresponding timeout features. When both values are set, `backendRequest` must not exceed `request`, unless `request` is `"0s"`. See the [Gateway API timeout documentation](https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#timeouts-optional) for duration semantics and controller support requirements.
 
-### Thanos sidecar Gateway API
-
-`prometheus.thanosIngress` creates a Kubernetes Ingress for the Thanos sidecar Store API. `prometheus.thanosRoute` is the Gateway API equivalent and targets the `*-thanos-discovery` Service, so enable `prometheus.thanosService` as well. Set `kind: GRPCRoute` when attaching to a gRPC Gateway listener.
-
-```yaml
-prometheus:
-  thanosService:
-    enabled: true
-  thanosRoute:
-    main:
-      enabled: true
-      parentRefs:
-        - name: gateway
-          sectionName: grpc
-      hostnames:
-        - thanos-sidecar.example.com
-```
-
-
 ### Authentication of the control-plane ServiceMonitors
 
 The built-in ServiceMonitors for kubelet, kube-apiserver, kube-controller-manager, kube-scheduler, kube-etcd, kube-proxy, coredns and kube-dns authenticate through Kubernetes objects rather than through files on the scraper's filesystem. The bearer token comes from a Secret referenced by `authorization`, and the CA comes from the `kube-root-ca.crt` ConfigMap that Kubernetes maintains in every namespace. This keeps the ServiceMonitors valid when `prometheus.prometheusSpec.arbitraryFSAccessThroughSMs.deny` is `true`, and when they are scraped by Grafana Alloy's `prometheus.operator.servicemonitors` component, which rejects filesystem references by default since v1.19.0.
