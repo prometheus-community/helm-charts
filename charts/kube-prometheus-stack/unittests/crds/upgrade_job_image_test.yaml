@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test crds upgrade job images
+templates:
+  - charts/crds/templates/upgrade/job.yaml
+tests:
+  - it: uses the busybox digest when it is set
+    set:
+      crds.upgradeJob.enabled: true
+      crds.upgradeJob.image.busybox.sha: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: docker.io/busybox:latest@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  - it: does not add a digest to busybox when only the kubectl digest is set
+    set:
+      crds.upgradeJob.enabled: true
+      crds.upgradeJob.image.kubectl.sha: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: docker.io/busybox:latest
