@@ -130,16 +130,15 @@ condition_map = {
     'config-reloaders': ' .Values.defaultRules.rules.configReloaders',
     'etcd': ' .Values.kubeEtcd.enabled .Values.defaultRules.rules.etcd',
     'general.rules': ' .Values.defaultRules.rules.general',
-    'k8s.rules.container_cpu_limits': ' .Values.defaultRules.rules.k8sContainerCpuLimits',
-    'k8s.rules.container_cpu_requests': ' .Values.defaultRules.rules.k8sContainerCpuRequests',
+    'k8s.rules.container_cpu_limits': ' .Values.defaultRules.rules.k8sContainerResource', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_cpu_limits
+    'k8s.rules.container_cpu_requests': ' .Values.defaultRules.rules.k8sContainerResource', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_cpu_requests
     'k8s.rules.container_cpu_usage_seconds_total': ' .Values.defaultRules.rules.k8sContainerCpuUsageSecondsTotal',
     'k8s.rules.container_memory_cache': ' .Values.defaultRules.rules.k8sContainerMemoryCache',
-    'k8s.rules.container_memory_limits': ' .Values.defaultRules.rules.k8sContainerMemoryLimits',
-    'k8s.rules.container_memory_requests': ' .Values.defaultRules.rules.k8sContainerMemoryRequests',
+    'k8s.rules.container_memory_limits': ' .Values.defaultRules.rules.k8sContainerResource', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_memory_limits
+    'k8s.rules.container_memory_requests': ' .Values.defaultRules.rules.k8sContainerResource', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_memory_requests
     'k8s.rules.container_memory_rss': ' .Values.defaultRules.rules.k8sContainerMemoryRss',
     'k8s.rules.container_memory_swap': ' .Values.defaultRules.rules.k8sContainerMemorySwap',
     'k8s.rules.container_memory_working_set_bytes': ' .Values.defaultRules.rules.k8sContainerMemoryWorkingSetBytes',
-    'k8s.rules.container_resource': ' .Values.defaultRules.rules.k8sContainerResource',
     'k8s.rules.pod_owner': ' .Values.defaultRules.rules.k8sPodOwner',
     'kube-apiserver-availability.rules': ' .Values.kubeApiServer.enabled .Values.defaultRules.rules.kubeApiserverAvailability',
     'kube-apiserver-burnrate.rules': ' .Values.kubeApiServer.enabled .Values.defaultRules.rules.kubeApiserverBurnrate',
