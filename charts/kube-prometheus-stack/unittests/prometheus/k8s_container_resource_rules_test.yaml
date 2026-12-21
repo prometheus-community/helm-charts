@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test k8s container resource recording rules
+templates:
+  - prometheus/rules-1.14/k8s.rules.container_cpu_limits.yaml
+  - prometheus/rules-1.14/k8s.rules.container_cpu_requests.yaml
+  - prometheus/rules-1.14/k8s.rules.container_memory_limits.yaml
+  - prometheus/rules-1.14/k8s.rules.container_memory_requests.yaml
+capabilities:
+  majorVersion: 1
+  minorVersion: 37
+tests:
+  - it: renders each group by default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: PrometheusRule
+
+  - it: renders none of them when k8sContainerResource is false
+    set:
+      defaultRules.rules.k8sContainerResource: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: adds the k8sContainerResource group labels
+    set:
+      defaultRules.additionalRuleGroupLabels.k8sContainerResource:
+        team: infra
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[0].labels.team
+          value: infra
