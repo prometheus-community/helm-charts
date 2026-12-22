@@ -27,7 +27,7 @@ When this skill is used as part of implementing a chart feature, do not stop aft
 3. Read existing nearby tests and mirror their style.
 4. Add or update focused tests for the new or changed rendered behavior.
 5. Cover important enabled/disabled branches, value propagation, selectors, labels, annotations, containers, volumes, and service wiring touched by the feature.
-6. Run the relevant `make helm-unittest HELM_CHART=<chart-name>` command.
+6. Run `helm unittest --strict --file 'unittests/**/*.yaml' charts/<chart-name>`.
 
 Ask the user only when there are multiple plausible feature semantics or when the chart/component cannot be determined from local context.
 
@@ -362,19 +362,19 @@ Test filenames must end with `.yaml`. This repository configures helm-unittest w
 Run all charts:
 
 ```bash
-make helm-unittest
+helm unittest --strict --file 'unittests/**/*.yaml' charts/*
 ```
 
 Run tests for one chart:
 
 ```bash
-make helm-unittest HELM_CHART=<chart-name>
+helm unittest --strict --file 'unittests/**/*.yaml' charts/<chart-name>
 ```
 
 Run one test file:
 
 ```bash
-make helm-unittest HELM_CHART=<chart-name> HELM_UNITTEST_FILE='unittests/<subdir>/<file>_test.yaml'
+helm unittest --strict --file 'unittests/<subdir>/<file>_test.yaml' charts/<chart-name>
 ```
 
 ## Rules
