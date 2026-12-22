@@ -52,7 +52,7 @@ Optional but encouraged:
 
 ## Testing
 
-- [ ] Unit tests exist in the chart's `tests/` directory
+- [ ] Unit tests exist in the chart's `unittests/` directory
 - [ ] The chart installs cleanly in a Kind cluster (chart-testing install with 600s timeout)
 
 ## CI Checks
