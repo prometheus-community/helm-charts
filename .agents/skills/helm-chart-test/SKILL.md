@@ -45,10 +45,10 @@ Work through these steps silently. Produce a single structured report at the end
 
 ### 2. Map Existing Test Coverage
 
-- List `charts/<chart>/tests/**`.
+- List `charts/<chart>/unittests/**`.
 - For each component group, count:
   - renderable templates, excluding `_*.tpl` helper/partial files
-  - corresponding test files in `charts/<chart>/tests/<component>/`
+  - corresponding test files in `charts/<chart>/unittests/<component>/`
 - Check whether existing tests exercise the relevant branches, not just whether a file exists.
 
 ### 3. Assess Complexity
@@ -99,7 +99,7 @@ After the user answers, summarize the agreed scope in one short paragraph, then 
 
 ## helm-unittest Overview
 
-Tests are YAML files in `charts/<chart-name>/tests/` that validate rendered Kubernetes manifests. Each test renders templates with specified values and asserts on the output.
+Tests are YAML files in `charts/<chart-name>/unittests/` that validate rendered Kubernetes manifests. Each test renders templates with specified values and asserts on the output.
 
 Each `tests[].it` case renders independently with that case's value inputs. Keep tests focused and deterministic: one behavior per test, explicit value overrides, and scoped assertions.
 
@@ -335,7 +335,7 @@ Correct:
 Mirror the template directory structure:
 
 ```text
-charts/<chart>/tests/
+charts/<chart>/unittests/
   deployment_test.yaml
   service_test.yaml
   ingester/
@@ -344,7 +344,7 @@ charts/<chart>/tests/
     deployment_test.yaml
 ```
 
-Test filenames must end with `.yaml`. This repository configures helm-unittest with `--file 'tests/**/*.yaml'`, so any `.yaml` filename is valid. `<template>_test.yaml` is preferred.
+Test filenames must end with `.yaml`. This repository configures helm-unittest with `--file 'unittests/**/*.yaml'`, so any `.yaml` filename is valid. `<template>_test.yaml` is preferred.
 
 ## Writing Workflow
 
@@ -374,12 +374,12 @@ make helm-unittest HELM_CHART=<chart-name>
 Run one test file:
 
 ```bash
-make helm-unittest HELM_CHART=<chart-name> HELM_UNITTEST_FILE='tests/<subdir>/<file>_test.yaml'
+make helm-unittest HELM_CHART=<chart-name> HELM_UNITTEST_FILE='unittests/<subdir>/<file>_test.yaml'
 ```
 
 ## Rules
 
-- Only create or edit `.yaml` files under `charts/*/tests/` when this skill is being used specifically to write tests.
+- Only create or edit `.yaml` files under `charts/*/unittests/` when this skill is being used specifically to write tests.
 - Do not modify templates, `values.yaml`, `Chart.yaml`, or non-test files as part of a test-writing task unless the user explicitly expands the scope.
 - Never run destructive shell commands.
 - Use `RELEASE-NAME` as the default release name in assertions.
