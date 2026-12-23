@@ -58,7 +58,7 @@ charts = [
     {
         'git': 'https://github.com/kubernetes-monitoring/kubernetes-mixin.git',
         'branch': refs['ref.kubernetes-mixin'],
-        'content': "(import 'dashboards/windows.libsonnet') + (import 'config.libsonnet') + { _config+:: { windowsExporterSelector: 'job=\"windows-exporter\"', }}",
+        'content': "(import 'dashboards/windows.libsonnet') + (import 'dashboards/defaults.libsonnet') + (import 'config.libsonnet') + { _config+:: { windowsExporterSelector: 'job=\"windows-exporter\"', }}",
         'cwd': '.',
         'destination': '../templates/grafana/dashboards-1.14',
         'min_kubernetes': '1.14.0-0',
@@ -281,7 +281,8 @@ def patch_json_set_editable_as_variable(content):
 
 def patch_json_set_interval_as_variable(content):
     # content is no more in json format, so we have to replace using regex
-    return re.sub(r'"interval"\s*:\s*"(?:\\.|[^\"])*"', '"interval":"`}}{{ .Values.grafana.defaultDashboardsInterval }}{{`"', content, flags=re.IGNORECASE)
+    # intervals that reference a dashboard variable (e.g. "$interval") are kept
+    return re.sub(r'"interval"\s*:\s*"(?!\$)(?:\\.|[^\"])*"', '"interval":"`}}{{ .Values.grafana.defaultDashboardsInterval }}{{`"', content, flags=re.IGNORECASE)
 
 def jsonnet_import_callback(base, rel):
     # rel_base is the path relative to the current cwd.
