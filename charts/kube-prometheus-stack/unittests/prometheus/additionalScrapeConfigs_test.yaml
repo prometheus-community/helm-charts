@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test additionalScrapeConfigs
+templates:
+  - prometheus/additionalScrapeConfigs.yaml
+release:
+  name: monitoring
+tests:
+  - it: should not create a Secret by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should not create a Secret when Prometheus is disabled
+    set:
+      prometheus.enabled: false
+      prometheus.prometheusSpec.additionalScrapeConfigs:
+        api: {}
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should merge jobs across values files and render them in key order
+    values:
+      - fixtures/additional-scrape-configs-base.values
+      - fixtures/additional-scrape-configs-overlay.values
+    asserts:
+      - equal:
+          path: data["additional-scrape-configs.yaml"]
+          decodeBase64: true
+          parse: yaml
+          value:
+            - job_name: api
+              metrics_path: /metrics
+              scrape_interval: 15s
+              static_configs:
+                - targets: ["api:9090"]
+            - job_name: monitoring-worker
+
+  - it: should render an empty list when all jobs are removed
+    set:
+      prometheus.prometheusSpec.additionalScrapeConfigs:
+        api: null
+    asserts:
+      - equal:
+          path: data["additional-scrape-configs.yaml"]
+          decodeBase64: true
+          parse: yaml
+          value: []
+
+  - it: should preserve list order and evaluate templates
+    set:
+      prometheus.prometheusSpec.additionalScrapeConfigs:
+        - job_name: '{{ .Release.Name }}-worker'
+        - job_name: api
+    asserts:
+      - equal:
+          path: data["additional-scrape-configs.yaml"]
+          decodeBase64: true
+          parse: yaml
+          value:
+            - job_name: monitoring-worker
+            - job_name: api
+
+  - it: should continue to render templated strings
+    set:
+      prometheus.prometheusSpec.additionalScrapeConfigs: |
+        - job_name: {{ .Release.Name }}
+    asserts:
+      - equal:
+          path: data["additional-scrape-configs.yaml"]
+          decodeBase64: true
+          value: |
+            - job_name: monitoring

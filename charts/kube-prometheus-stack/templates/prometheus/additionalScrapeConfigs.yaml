@@ -1,4 +1,17 @@
 {{- if and .Values.prometheus.enabled .Values.prometheus.prometheusSpec.additionalScrapeConfigs }}
+{{- $configs := .Values.prometheus.prometheusSpec.additionalScrapeConfigs }}
+{{- if kindIs "map" $configs }}
+{{- $jobs := list }}
+{{- range $name, $job := $configs }}
+{{- if ne $job nil }}
+{{- $jobs = append $jobs (mustMergeOverwrite (dict "job_name" $name) $job) }}
+{{- end }}
+{{- end }}
+{{- $configs = $jobs }}
+{{- end }}
+{{- if not (kindIs "string" $configs) }}
+{{- $configs = toYaml $configs }}
+{{- end }}
 apiVersion: v1
 kind: Secret
 metadata:
@@ -12,9 +25,5 @@ metadata:
     app: {{ template "kube-prometheus-stack.name" . }}-prometheus-scrape-confg
 {{ include "kube-prometheus-stack.labels" . | indent 4 }}
 data:
-{{- if  eq ( typeOf .Values.prometheus.prometheusSpec.additionalScrapeConfigs ) "string" }}
-  additional-scrape-configs.yaml: {{ tpl .Values.prometheus.prometheusSpec.additionalScrapeConfigs $ | b64enc | quote }}
-{{- else }}
-  additional-scrape-configs.yaml: {{ tpl (toYaml .Values.prometheus.prometheusSpec.additionalScrapeConfigs) $ | b64enc | quote }}
-{{- end }}
+  additional-scrape-configs.yaml: {{ tpl $configs $ | b64enc | quote }}
 {{- end }}
