@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test HTTPRoute names
+templates:
+  - route.yaml
+tests:
+  - it: should name the main route after the release
+    set:
+      route.main.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter
+
+  - it: should append the key of any other route to its name
+    set:
+      route:
+        main:
+          enabled: true
+        redirect:
+          enabled: true
+          httpsRedirect: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter-redirect
+        documentIndex: 1
+      - equal:
+          path: spec.rules[0].filters[0].type
+          value: RequestRedirect
+        documentIndex: 1
+
+  - it: should keep the backendRef on the Service name
+    set:
+      route:
+        internal:
+          enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter-internal
+      - equal:
+          path: spec.rules[0].backendRefs[0].name
+          value: RELEASE-NAME-prometheus-blackbox-exporter
+
+  - it: should cut long route names to 63 characters
+    set:
+      fullnameOverride: a-long-fullname-that-leaves-no-room-for-the-whole-route-key
+      route:
+        redirect:
+          enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: a-long-fullname-that-leaves-no-room-for-the-whole-route-key-red
