@@ -63,6 +63,50 @@ tests:
           path: spec.template.spec.containers[1].args
           content: --web.external-url=https://am.example.com
 
+  - it: supports repeated and templated config reloader arguments
+    template: statefulset.yaml
+    set:
+      configmapReload:
+        extraArgs:
+          interval: 60
+          watched-dir:
+            - /etc/alertmanager
+            - "/etc/{{ .Chart.Name }}/secrets"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --reload-url=http://127.0.0.1:9093/-/reload
+            - --listen-address=0.0.0.0:8080
+            - --interval=60
+            - --watched-dir=/etc/alertmanager
+            - --watched-dir=/etc/alertmanager/secrets
+
+  - it: sets no resources on the config reloader by default
+    template: statefulset.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+
+  - it: sets the config reloader resources from values
+    template: statefulset.yaml
+    set:
+      configmapReload.resources:
+        limits:
+          memory: 50Mi
+        requests:
+          cpu: 10m
+          memory: 50Mi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              memory: 50Mi
+            requests:
+              cpu: 10m
+              memory: 50Mi
+
   - it: omits the config reloader and adds a config checksum when disabled
     template: statefulset.yaml
     set:
