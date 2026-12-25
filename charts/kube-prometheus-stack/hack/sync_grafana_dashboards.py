@@ -27,8 +27,8 @@ def change_style(style, representer):
     return new_representer
 
 
-# Sentinel value for dashboards that identify clusters by the job label rather
-# than a dedicated cluster label (e.g. etcd, which predates externalLabels support).
+# Sentinel value for mixins whose "cluster" variable and selectors use the job label (e.g. etcd,
+# which predates externalLabels support). The generator splits them into cluster and job.
 CLUSTER_SELECTOR_JOB = 'job'
 
 refs = {
@@ -76,8 +76,6 @@ charts = [
         'type': 'jsonnet_mixin',
         'mixin_vars': {'_config+': {}},
         'multicluster_key': '(or .Values.grafana.sidecar.dashboards.multicluster.global.enabled .Values.grafana.sidecar.dashboards.multicluster.etcd.enabled)',
-        # etcd metrics use the job label as the cluster identifier in single-cluster
-        # setups; when multicluster is enabled the generator switches to the cluster label.
         'cluster_selector': CLUSTER_SELECTOR_JOB,
     },
 ]
@@ -234,6 +232,20 @@ def patch_dashboards_json(content, multicluster_key, cluster_selector='cluster')
             if variable['name'] == 'cluster':
                 variable['allValue'] = '.*'
                 variable['hide'] = ':multicluster:'
+                if cluster_selector == CLUSTER_SELECTOR_JOB:
+                    # the mixin's "cluster" lists jobs: turn it into a real cluster variable and add a job one
+                    job_query = variable['query'].replace('}, job)', ',cluster="$cluster"}, job)')
+                    variable['query'] = variable['query'].replace(', job)', ', cluster)')
+                    overwrite_list.append(variable)
+                    variable = {
+                        'datasource': variable['datasource'],
+                        'label': 'job',
+                        'name': 'job',
+                        'query': job_query,
+                        'refresh': variable['refresh'],
+                        'type': 'query',
+                        'hide': 0,
+                    }
             overwrite_list.append(variable)
         content_struct['templating']['list'] = overwrite_list
 
@@ -244,18 +256,8 @@ def patch_dashboards_json(content, multicluster_key, cluster_selector='cluster')
         content = json.dumps(content_struct, separators=(',', ':'))
         content = content.replace('":multicluster:"', '`}}{{ if %s }}0{{ else }}2{{ end }}{{`' % multicluster_key,)
 
-        # For dashboards that use the job label as a cluster selector (e.g. etcd),
-        # replace job="$cluster" metric selectors and the variable query with
-        # conditionals so multi-cluster setups can filter by the cluster label instead.
         if cluster_selector == CLUSTER_SELECTOR_JOB:
-            content = content.replace(
-                'label_values(etcd_server_has_leader{job=~\\".*etcd.*\\"}, job)',
-                '`}}{{ if %(key)s }}label_values(etcd_server_has_leader{job=~\\".*etcd.*\\"}, cluster){{ else }}label_values(etcd_server_has_leader{job=~\\".*etcd.*\\"}, job){{ end }}{{`' % {'key': multicluster_key},
-            )
-            content = content.replace(
-                'job=\\"$cluster\\"',
-                '`}}{{ if %(key)s }}cluster{{ else }}job{{ end }}{{`=\\"$cluster\\"' % {'key': multicluster_key},
-            )
+            content = content.replace('job=\\"$cluster\\"', 'cluster=\\"$cluster\\",job=\\"$job\\"')
 
         init_line = ''
 
