@@ -43,6 +43,21 @@ The longest name that gets created adds and extra 37 characters, so truncation s
 {{- end }}
 {{- end }}
 
+{{/*
+Name of the Secret with the Thanos sidecar object storage config.
+The operator stores the generated Prometheus config in a Secret named
+prometheus-<Prometheus name>. With cleanPrometheusOperatorObjectNames and a
+fullname of "prometheus", <fullname>-prometheus is that same Secret and the
+operator overwrites it, so a different name is used in that case.
+*/}}
+{{- define "kube-prometheus-stack.prometheus.thanosObjstoreSecretName" -}}
+{{- $name := printf "%s-prometheus" (include "kube-prometheus-stack.fullname" .) }}
+{{- if eq $name (printf "prometheus-%s" (include "kube-prometheus-stack.prometheus.crname" .)) }}
+{{- $name = printf "%s-objstore" $name }}
+{{- end }}
+{{- $name }}
+{{- end }}
+
 {{/* Alertmanager custom resource instance name */}}
 {{- define "kube-prometheus-stack.alertmanager.crname" -}}
 {{- if .Values.cleanPrometheusOperatorObjectNames }}
