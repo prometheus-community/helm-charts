@@ -270,3 +270,35 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: VICARE_POLL_INTERVAL, value: "300"}
+
+  - it: keeps a release name and name override that look like a boolean or number as strings
+    template: deployment.yaml
+    release:
+      name: "true"
+    set:
+      nameOverride: "123"
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/instance: "true"
+            app.kubernetes.io/name: "123"
+
+  - it: keeps a service account name that looks like a boolean as a string
+    template: deployment.yaml
+    set:
+      serviceAccount:
+        name: "true"
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "true"
+
+  - it: keeps a full name override that looks like a boolean as a string
+    template: deployment.yaml
+    set:
+      fullnameOverride: "true"
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "true"
