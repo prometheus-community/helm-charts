@@ -71,6 +71,44 @@ tests:
       - notExists:
           path: spec.template.metadata.annotations["checksum/secret"]
 
+  - it: keeps a secret name and keys that look like booleans or numbers as strings
+    template: deployment.yaml
+    set:
+      credentials:
+        clientId: ""
+        existingSecret: "true"
+        existingSecretKeys:
+          clientId: "1"
+          password: "2"
+          username: "false"
+        password: ""
+        username: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "2"
+
   - it: passes the config as environment variables
     template: deployment.yaml
     set:
