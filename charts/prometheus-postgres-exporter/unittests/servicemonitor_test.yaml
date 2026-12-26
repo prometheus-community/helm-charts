@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test ServiceMonitor
+templates:
+  - servicemonitor.yaml
+release:
+  namespace: monitoring
+set:
+  serviceMonitor.enabled: true
+tests:
+  - it: should select the release namespace by default
+    asserts:
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - monitoring
+
+  - it: should select the namespace set with namespaceOverride
+    set:
+      namespaceOverride: databases
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: databases
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - databases
+
+  - it: should set tlsConfig on the endpoint
+    set:
+      serviceMonitor.tlsConfig:
+        insecureSkipVerify: true
+    asserts:
+      - equal:
+          path: spec.endpoints[0].tlsConfig
+          value:
+            insecureSkipVerify: true
+
+  - it: should set tlsConfig on the endpoint of every target with multipleTarget
+    set:
+      serviceMonitor.tlsConfig:
+        insecureSkipVerify: true
+      serviceMonitor.multipleTarget:
+        enabled: true
+        targets:
+          - endpoint: pg01.local
+            name: pg01
+          - endpoint: pg02.local
+            name: pg02
+    asserts:
+      - lengthEqual:
+          path: spec.endpoints
+          count: 2
+      - equal:
+          path: spec.endpoints[0].tlsConfig
+          value:
+            insecureSkipVerify: true
+      - notExists:
+          path: spec.endpoints[0].insecureSkipVerify
+      - equal:
+          path: spec.endpoints[1].tlsConfig
+          value:
+            insecureSkipVerify: true
