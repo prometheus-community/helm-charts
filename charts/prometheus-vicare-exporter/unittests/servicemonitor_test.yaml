@@ -1,0 +1,36 @@
+suite: servicemonitor
+templates:
+  - servicemonitor.yaml
+tests:
+  - it: is disabled by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: scrapes the http port
+    set:
+      serviceMonitor:
+        additionalLabels:
+          release: prometheus
+        enabled: true
+        interval: 2m
+        namespace: monitoring
+    asserts:
+      - isKind:
+          of: ServiceMonitor
+      - equal:
+          path: metadata.namespace
+          value: monitoring
+      - equal:
+          path: metadata.labels.release
+          value: prometheus
+      - equal:
+          path: spec.endpoints[0]
+          value:
+            interval: 2m
+            path: /metrics
+            port: http
+            scrapeTimeout: 30s
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value: [NAMESPACE]

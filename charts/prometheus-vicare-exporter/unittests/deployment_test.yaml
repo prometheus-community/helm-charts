@@ -1,0 +1,197 @@
+suite: deployment
+templates:
+  - deployment.yaml
+  - secret.yaml
+set:
+  credentials:
+    clientId: client
+    password: secret
+    username: user@example.com
+tests:
+  - it: uses the chart appVersion as image tag by default
+    template: deployment.yaml
+    chart:
+      appVersion: v1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/monotek/vicare-exporter:v1.2.3
+
+  - it: reads the credentials from the chart secret
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-vicare-exporter
+                key: password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-vicare-exporter
+                key: client-id
+      - exists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+
+  - it: reads the credentials from an existing secret with custom keys
+    template: deployment.yaml
+    set:
+      credentials:
+        clientId: ""
+        existingSecret: vicare
+        existingSecretKeys:
+          clientId: id
+          password: pass
+          username: user
+        password: ""
+        username: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: vicare
+                key: user
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: vicare
+                key: pass
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+
+  - it: passes the config as environment variables
+    template: deployment.yaml
+    set:
+      config:
+        ignoreDeviceIds: [gateway, "1"]
+        logLevel: DEBUG
+        pollInterval: 300
+      service:
+        port: 9200
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_POLL_INTERVAL, value: "300"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_LOGLEVEL, value: DEBUG}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_IGNORE_DEVICE_IDS, value: "gateway,1"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_METRICS_PORT, value: "9200"}
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 9200
+
+  - it: renders the name mappings sorted by ID
+    template: deployment.yaml
+    set:
+      config:
+        deviceNames:
+          zigbee-0000000000000002: Office radiator
+          zigbee-0000000000000001: Kitchen radiator
+        roomNames:
+          "9": Living room
+          "1": Bedroom
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VICARE_DEVICE_NAMES
+            value: zigbee-0000000000000001=Kitchen radiator,zigbee-0000000000000002=Office radiator
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_ROOM_NAMES, value: "1=Bedroom,9=Living room"}
+
+  - it: omits empty name mappings
+    template: deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_DEVICE_NAMES}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_ROOM_NAMES}
+          any: true
+
+  - it: fails on a name with a comma
+    template: deployment.yaml
+    set:
+      config:
+        roomNames:
+          "1": Bed,room
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.roomNames: "1": "Bed,room" is invalid'
+
+  - it: fails on an ID with "="
+    template: deployment.yaml
+    set:
+      config:
+        deviceNames:
+          a=b: Kitchen
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.deviceNames: "a=b"'
+
+  - it: appends extra environment variables
+    template: deployment.yaml
+    set:
+      extraEnv:
+        - name: VICARE_TOKEN_FILE
+          value: /data/token/.vicare_token
+      extraEnvFrom:
+        - secretRef:
+            name: more
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: VICARE_TOKEN_FILE, value: /data/token/.vicare_token}
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: more
+
+  - it: runs as nobody with a read-only root filesystem and a writable /data
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 65534
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: data, mountPath: /data}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: data, emptyDir: {}}
+
+  - it: probes the port without calling the ViCare API
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            tcpSocket:
+              port: http

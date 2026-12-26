@@ -60,3 +60,26 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Name of the secret with the credentials
+*/}}
+{{- define "prometheus-vicare-exporter.secretName" -}}
+{{- .Values.credentials.existingSecret | default (include "prometheus-vicare-exporter.fullname" .) }}
+{{- end }}
+
+{{/*
+Renders a map of ID to name as "ID=Name,ID=Name", sorted by ID, for VICARE_DEVICE_NAMES and
+VICARE_ROOM_NAMES. The exporter splits entries at commas and at the first "=".
+*/}}
+{{- define "prometheus-vicare-exporter.nameMapping" -}}
+{{- $entries := list }}
+{{- range $id, $name := .mapping }}
+{{- $name = toString $name }}
+{{- if or (contains "," $id) (contains "=" $id) (contains "," $name) (empty $name) }}
+{{- fail (printf "config.%s: %q: %q is invalid, IDs must not contain \",\" or \"=\" and names must be set and must not contain \",\"" $.key $id $name) }}
+{{- end }}
+{{- $entries = append $entries (printf "%s=%s" $id $name) }}
+{{- end }}
+{{- join "," $entries }}
+{{- end }}

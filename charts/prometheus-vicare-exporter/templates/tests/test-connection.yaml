@@ -6,10 +6,24 @@ metadata:
     {{- include "prometheus-vicare-exporter.labels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: wget
       image: busybox
-      command: ['wget']
-      args: ['{{ include "prometheus-vicare-exporter.fullname" . }}:{{ .Values.service.port }}']
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
+      command: ["sh", "-c"]
+      # vicare_up is exported even when the login fails, e.g. with dummy credentials
+      args:
+        - wget -qO- "http://{{ include "prometheus-vicare-exporter.fullname" . }}:{{ .Values.service.port }}/metrics" | grep "^vicare_up "
   restartPolicy: Never
