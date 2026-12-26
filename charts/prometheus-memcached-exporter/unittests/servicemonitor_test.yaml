@@ -54,3 +54,30 @@ tests:
       - equal:
           path: spec.endpoints[1].port
           value: metrics
+  - it: uses serviceMonitor.timeout for every multiple-target endpoint
+    templates:
+      - templates/servicemonitor.yaml
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.interval: 30s
+      serviceMonitor.timeout: 7s
+      serviceMonitor.targets:
+        - url: memcached.default.svc:11211
+          name: cache-a
+        - url: memcached-backup.default.svc:11211
+          name: cache-b
+          scrapeTimeout: 3s
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    asserts:
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 30s
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 7s
+      - equal:
+          path: spec.endpoints[1].scrapeTimeout
+          value: 3s
