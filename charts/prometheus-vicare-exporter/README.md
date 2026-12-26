@@ -79,7 +79,8 @@ credentials:
 Use `credentials.existingSecretKeys` if the secret has other keys.
 
 A failed login doesn't stop the exporter: it reports `vicare_up 0`, logs the cause and tries again after
-`config.pollInterval` seconds.
+`config.pollInterval` seconds. `vicare_device_up` reports each device separately, so one failing device shows as
+`vicare_device_up 0` while the others keep their metrics.
 
 ### Room and device names
 
