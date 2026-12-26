@@ -97,6 +97,6 @@ config:
     "9": Living room
 ```
 
-Names must not contain commas. The
+IDs and names must not be empty, IDs must not contain commas or `=` and names must not contain commas. The
 [exporter documentation](https://github.com/monotek/vicare-exporter/blob/main/docs/configuration.md#names) explains
 how to find the IDs. Other exporter settings can be passed with `extraEnv`.

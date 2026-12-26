@@ -76,8 +76,8 @@ VICARE_ROOM_NAMES. The exporter splits entries at commas and at the first "=".
 {{- $entries := list }}
 {{- range $id, $name := .mapping }}
 {{- $name = toString $name }}
-{{- if or (contains "," $id) (contains "=" $id) (contains "," $name) (empty $name) }}
-{{- fail (printf "config.%s: %q: %q is invalid, IDs must not contain \",\" or \"=\" and names must be set and must not contain \",\"" $.key $id $name) }}
+{{- if or (contains "," $id) (contains "=" $id) (empty (trim $id)) (contains "," $name) (empty (trim $name)) }}
+{{- fail (printf "config.%s: %q: %q is invalid, IDs and names must be set, IDs must not contain \",\" or \"=\" and names must not contain \",\"" $.key $id $name) }}
 {{- end }}
 {{- $entries = append $entries (printf "%s=%s" $id $name) }}
 {{- end }}
