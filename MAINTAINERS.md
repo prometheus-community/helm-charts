@@ -54,6 +54,10 @@
 - mattiasgees (<mattias.gees@jetstack.io> / @mattiasgees)
 - steven-sheehy (<> / @steven-sheehy)
 
+### prometheus-anker-solix-exporter
+
+- monotek (<monotek23@gmail.com> / @monotek)
+
 ### prometheus-blackbox-exporter
 
 - desaintmartin (<cedric@desaintmartin.fr> / @desaintmartin)

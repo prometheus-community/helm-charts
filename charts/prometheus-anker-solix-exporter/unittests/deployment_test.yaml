@@ -1,0 +1,243 @@
+suite: deployment
+templates:
+  - deployment.yaml
+  - secret.yaml
+set:
+  config:
+    country: DE
+  credentials:
+    password: secret
+    username: user@example.com
+tests:
+  - it: reads the credentials from the chart secret
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANKERUSER
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-anker-solix-exporter
+                key: username
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANKERPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-anker-solix-exporter
+                key: password
+      - exists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+
+  - it: reads the credentials from an existing secret with custom keys
+    template: deployment.yaml
+    set:
+      credentials:
+        existingSecret: anker
+        existingSecretKeys:
+          password: pass
+          username: user
+        password: ""
+        username: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANKERUSER
+            valueFrom:
+              secretKeyRef:
+                name: anker
+                key: user
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANKERPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: anker
+                key: pass
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ANKERCOUNTRY, value: DE}
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+
+  - it: passes the country as plain value, also with an existing secret
+    template: deployment.yaml
+    set:
+      config:
+        country: US
+      credentials:
+        existingSecret: anker
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ANKERCOUNTRY, value: US}
+
+  - it: requires the country, also with an existing secret
+    template: deployment.yaml
+    set:
+      config:
+        country: ""
+      credentials:
+        existingSecret: anker
+    asserts:
+      - failedTemplate:
+          errorMessage: config.country is required, e.g. DE
+
+  - it: keeps a secret name and keys that look like booleans or numbers as strings
+    template: deployment.yaml
+    set:
+      credentials:
+        existingSecret: "true"
+        existingSecretKeys:
+          password: "2"
+          username: "false"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANKERUSER
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ANKERPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "2"
+
+  - it: passes the port and poll interval to the exporter
+    template: deployment.yaml
+    set:
+      config:
+        pollInterval: 120
+      service:
+        port: 9200
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ANKER_SCRAPE_INTERVAL, value: "120"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ANKER_EXPORTER_PORT, value: "9200"}
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 9200
+
+  - it: polls the Anker Solix Cloud every 60 seconds by default
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ANKER_SCRAPE_INTERVAL, value: "60"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ANKER_EXPORTER_PORT, value: "9123"}
+
+  - it: runs as nobody with a read-only root filesystem and a writable /tmp for the login token
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 65534
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: tmp, mountPath: /tmp}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: tmp, emptyDir: {}}
+
+  - it: appends extra environment variables, volumes and volume mounts
+    template: deployment.yaml
+    set:
+      extraEnv:
+        - name: TZ
+          value: Europe/Berlin
+      extraEnvFrom:
+        - secretRef:
+            name: more
+      volumeMounts:
+        - name: extra
+          mountPath: /extra
+      volumes:
+        - name: extra
+          emptyDir: {}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TZ, value: Europe/Berlin}
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: more
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: extra, mountPath: /extra}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: extra, emptyDir: {}}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: tmp, emptyDir: {}}
+
+  - it: uses the chart appVersion as image tag by default
+    template: deployment.yaml
+    chart:
+      appVersion: "42"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/djbasster/anker-solix-prom-exporter:42
+
+  - it: probes /metrics, which serves the values of the last fetch
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /metrics
+              port: http
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /metrics
+              port: http
+
+  - it: keeps a release name and name override that look like a boolean or number as strings
+    template: deployment.yaml
+    release:
+      name: "true"
+    set:
+      nameOverride: "123"
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/instance: "true"
+            app.kubernetes.io/name: "123"
+
+  - it: keeps a service account name that looks like a boolean as a string
+    template: deployment.yaml
+    set:
+      serviceAccount:
+        name: "true"
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "true"

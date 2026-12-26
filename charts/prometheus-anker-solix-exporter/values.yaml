@@ -1,0 +1,140 @@
+# Default values for prometheus-anker-solix-exporter.
+# Keys are sorted alphabetically.
+
+affinity: {}
+
+# Settings of the exporter, passed as ANKER* environment variables.
+# Ref: https://gitlab.com/oroessner/anker-solix-prom-exporter/-/blob/main/README.md
+config:
+  # Two-letter code of the country selected for the Anker account, e.g. DE (ANKERCOUNTRY).
+  # It selects the Anker cloud server (EU or COM). Not stored in the secret.
+  country: ""
+  # Seconds between two fetches from the Anker Solix Cloud (ANKER_SCRAPE_INTERVAL).
+  # Scrapes in between get the cached values. Each fetch sends several requests to the cloud,
+  # so keep it at a minute or more. The exporter waits at least 5 seconds.
+  pollInterval: 60
+
+# Login of the Anker account that owns the Solix system, the same as in the Anker app.
+# Ref: README.md, section "Access to the Anker Solix API"
+credentials:
+  # Name of an existing secret with the credentials. If set, no secret is created and
+  # password and username are ignored.
+  existingSecret: ""
+  # Keys of the credentials in the existing secret
+  existingSecretKeys:
+    password: password
+    username: username
+  # Password of the Anker account (ANKERPASSWORD)
+  password: ""
+  # Annotations of the secret created by the chart
+  secretAnnotations: {}
+  # Email of the Anker account (ANKERUSER)
+  username: ""
+
+# Additional environment variables
+extraEnv: []
+  # - name: TZ
+  #   value: Europe/Berlin
+
+# Additional environment variables from secrets or config maps
+extraEnvFrom: []
+  # - secretRef:
+  #     name: my-secret
+
+fullnameOverride: ""
+
+image:
+  pullPolicy: IfNotPresent
+  repository: docker.io/djbasster/anker-solix-prom-exporter
+  # Overrides the image tag whose default is the chart appVersion.
+  # The exporter tags its images with the number of the build pipeline.
+  tag: ""
+
+imagePullSecrets: []
+
+# Serving /metrics doesn't call the Anker Solix Cloud, it returns the values of the last fetch
+livenessProbe:
+  httpGet:
+    path: /metrics
+    port: http
+
+nameOverride: ""
+
+nodeSelector: {}
+
+podAnnotations: {}
+
+podLabels: {}
+
+podSecurityContext:
+  fsGroup: 65534
+  runAsGroup: 65534
+  runAsNonRoot: true
+  runAsUser: 65534
+  seccompProfile:
+    type: RuntimeDefault
+
+readinessProbe:
+  httpGet:
+    path: /metrics
+    port: http
+
+# More replicas multiply the requests to the Anker Solix Cloud
+replicaCount: 1
+
+resources: {}
+  # limits:
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 10m
+  #   memory: 128Mi
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+service:
+  annotations: {}
+  port: 9123
+  type: ClusterIP
+
+serviceAccount:
+  annotations: {}
+  # The exporter doesn't use the Kubernetes API
+  automount: false
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+serviceMonitor:
+  # Labels of the ServiceMonitor, e.g. the label your Prometheus Operator selects
+  additionalLabels: {}
+  apiVersion: monitoring.coreos.com/v1
+  # Create a ServiceMonitor for the Prometheus Operator
+  enabled: false
+  honorLabels: false
+  # The exporter fetches new values every config.pollInterval seconds
+  interval: 60s
+  # Relabelings applied to metrics after scraping
+  metricRelabelings: []
+  # Namespace of the ServiceMonitor, defaults to the release namespace
+  namespace: ""
+  path: /metrics
+  # Relabelings applied to the target before scraping
+  relabelings: []
+  scrapeTimeout: 10s
+  # Labels of the service copied to the metrics
+  targetLabels: []
+
+tolerations: []
+
+# Additional volume mounts. /tmp, where the exporter caches its login token, is always
+# mounted from the tmp volume.
+volumeMounts: []
+
+# Additional volumes. The tmp volume is an emptyDir: the exporter logs in again after a restart.
+volumes: []
