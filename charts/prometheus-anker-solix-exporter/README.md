@@ -4,7 +4,7 @@
 
 The [anker-solix-prom-exporter](https://gitlab.com/oroessner/anker-solix-prom-exporter) exports the metrics of Anker
 Solix systems (Solarbank, inverters, smart plugs and smart meters) from the Anker Solix Cloud for consumption by
-Prometheus: PV, battery, home load and grid power, state of charge, energy totals, WiFi and device status. It uses the
+Prometheus: PV, battery, home load and grid power, state of charge, energy totals, Wi-Fi and device status. It uses the
 [Anker Solix API client](https://github.com/thomluther/anker-solix-api) by thomluther.
 
 ## Prerequisites
@@ -121,5 +121,5 @@ requests to the cloud; keep the interval at a minute or more to avoid being rate
 
 All metrics are gauges. Site metrics (`anker_site_*`) have the labels `site_id` and `site_name`, device metrics
 (`anker_device_*`) have `device_sn`, `site_id`, `type` and `name`. The
-[exporter README](https://gitlab.com/oroessner/anker-solix-prom-exporter/-/blob/main/README.md#metrics) lists all
+[exporter documentation](https://gitlab.com/oroessner/anker-solix-prom-exporter/-/blob/main/README.md#metrics) lists all
 metrics.
