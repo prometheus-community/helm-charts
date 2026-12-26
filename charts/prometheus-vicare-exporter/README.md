@@ -51,6 +51,12 @@ helm upgrade [RELEASE_NAME] oci://ghcr.io/prometheus-community/charts/prometheus
 
 _See [`helm upgrade`](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
 
+#### To 0.2.0
+
+The chart now sets `VICARE_METRIC_PREFIX=true`, so all metrics start with `vicare_`, e.g. `heating_burners_active`
+becomes `vicare_heating_burners_active`. Update your queries, alerts and dashboards, or set
+`config.metricPrefix=false` to keep the old names. `vicare_up` and `vicare_device_up` don't change.
+
 ## Configuration
 
 See [Customizing the Chart Before Installing](https://helm.sh/docs/intro/using_helm/#customizing-the-chart-before-installing). To see all configurable options with detailed comments, visit the chart's [values.yaml](./values.yaml), or run these configuration commands:
@@ -100,3 +106,12 @@ config:
 IDs and names must not be empty, IDs must not contain commas or `=` and names must not contain commas. The
 [exporter documentation](https://github.com/monotek/vicare-exporter/blob/main/docs/configuration.md#names) explains
 how to find the IDs. Other exporter settings can be passed with `extraEnv`.
+
+### Grafana dashboard
+
+The exporter comes with an
+[example Grafana dashboard](https://github.com/monotek/vicare-exporter/blob/main/dashboards/vicare.json) for rooms,
+thermostats, boiler and energy. It expects the `vicare_` prefix the chart sets by default; with
+`config.metricPrefix=false`, clear the dashboard's **Metric prefix** variable. The
+[dashboard documentation](https://github.com/monotek/vicare-exporter/blob/main/docs/grafana.md) explains its panels and
+how to import it, e.g. with the Grafana sidecar of kube-prometheus-stack.
