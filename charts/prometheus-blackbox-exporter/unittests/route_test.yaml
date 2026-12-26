@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test HTTPRoute names
+templates:
+  - route.yaml
+tests:
+  - it: should name the main route after the release
+    set:
+      route.main.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter
+
+  - it: should append the key of any other route to its name
+    set:
+      route:
+        main:
+          enabled: true
+        redirect:
+          enabled: true
+          httpsRedirect: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter-redirect
+        documentIndex: 1
+      - equal:
+          path: spec.rules[0].filters[0].type
+          value: RequestRedirect
+        documentIndex: 1
+
+  - it: should keep the backendRef on the Service name
+    set:
+      route:
+        internal:
+          enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter-internal
+      - equal:
+          path: spec.rules[0].backendRefs[0].name
+          value: RELEASE-NAME-prometheus-blackbox-exporter
+
+  - it: should keep the names apart if the full name has the maximum of 63 characters
+    set:
+      fullnameOverride: a-fullname-that-has-exactly-as-many-characters-as-a-label-may-x
+      route:
+        main:
+          enabled: true
+        redirect:
+          enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: a-fullname-that-has-exactly-as-many-characters-as-a-label-may-x
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: a-fullname-that-has-exactly-as-many-characters-as-a-label-may-x-redirect
+        documentIndex: 1
+
+  - it: should make a valid name from a key with capital letters or underscores
+    set:
+      route:
+        HTTP_redirect:
+          enabled: true
+          httpsRedirect: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-prometheus-blackbox-exporter-http-redirect
