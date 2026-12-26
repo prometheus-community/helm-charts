@@ -223,6 +223,10 @@
 
 - acondrat (<arcadie.condrat@gmail.com> / @acondrat)
 
+### prometheus-vicare-exporter
+
+- monotek (<monotek23@gmail.com> / @monotek)
+
 ### prometheus-windows-exporter
 
 - Jan-Otto Kröpke (<github@jkroepke.de> / @jkroepke)
