@@ -1,0 +1,148 @@
+# Default values for prometheus-google-health-exporter.
+# Keys are sorted alphabetically.
+
+affinity: {}
+
+# Settings of the exporter, passed as environment variables.
+# Ref: https://github.com/monotek/google-health-connect-exporter/blob/main/docs/configuration.md
+config:
+  # Data types to poll, e.g. [heart-rate, steps, sleep] (DATA_TYPES). Empty polls all of them.
+  # Run the login with the same list, it requests only the scopes these data types need.
+  dataTypes: []
+  # How far back to look for data recorded all the time: heart rate, HRV, SpO2, sleep and
+  # daily summaries (LOOKBACK, Go duration)
+  lookback: 24h
+  # How often to query the Google Health API (POLL_INTERVAL, Go duration). Scrapes in between
+  # get the values of the last poll. One poll sends one request per data type.
+  pollInterval: 5m
+  # How far back to look for data recorded now and then: weight, VO2 max, workouts, ECG and
+  # more (SPARSE_LOOKBACK, Go duration)
+  sparseLookback: 720h
+  # Time zone that defines "today" for the *_today metrics, e.g. Europe/Berlin (TZ).
+  # Empty uses UTC.
+  timezone: ""
+
+# OAuth client and refresh token of the Google account whose health data is exported.
+# Ref: https://github.com/monotek/google-health-connect-exporter/blob/main/docs/google-cloud-setup.md
+credentials:
+  # OAuth client ID (GOOGLE_CLIENT_ID)
+  clientId: ""
+  # OAuth client secret (GOOGLE_CLIENT_SECRET)
+  clientSecret: ""
+  # Name of an existing secret with the credentials. If set, no secret is created and
+  # clientId, clientSecret and refreshToken are ignored.
+  existingSecret: ""
+  # Keys of the credentials in the existing secret
+  existingSecretKeys:
+    clientId: client-id
+    clientSecret: client-secret
+    refreshToken: refresh-token
+  # Refresh token from the exporter's one-time login (GOOGLE_REFRESH_TOKEN)
+  refreshToken: ""
+  # Annotations of the secret created by the chart
+  secretAnnotations: {}
+
+# Additional environment variables
+extraEnv: []
+  # - name: GOOGLE_HEALTH_API_URL
+  #   value: https://health.googleapis.com
+
+# Additional environment variables from secrets or config maps
+extraEnvFrom: []
+  # - secretRef:
+  #     name: my-secret
+
+fullnameOverride: ""
+
+image:
+  pullPolicy: IfNotPresent
+  repository: ghcr.io/monotek/google-health-connect-exporter
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+
+nameOverride: ""
+
+nodeSelector: {}
+
+podAnnotations: {}
+
+podLabels: {}
+
+# The image runs as the distroless nonroot user 65532
+podSecurityContext:
+  fsGroup: 65532
+  runAsGroup: 65532
+  runAsNonRoot: true
+  runAsUser: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+
+# More replicas multiply the requests to the Google Health API: every replica polls on its own
+replicaCount: 1
+
+resources: {}
+  # limits:
+  #   memory: 32Mi
+  # requests:
+  #   cpu: 10m
+  #   memory: 32Mi
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+# /metrics has no authentication and serves health data: keep the service internal
+service:
+  annotations: {}
+  port: 8080
+  type: ClusterIP
+
+serviceAccount:
+  annotations: {}
+  # The exporter doesn't use the Kubernetes API
+  automount: false
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+serviceMonitor:
+  # Labels of the ServiceMonitor, e.g. the label your Prometheus Operator selects
+  additionalLabels: {}
+  apiVersion: monitoring.coreos.com/v1
+  # Create a ServiceMonitor for the Prometheus Operator
+  enabled: false
+  honorLabels: false
+  # Scrapes are served from the last poll and never call the Google Health API
+  interval: 60s
+  # Relabelings applied to metrics after scraping
+  metricRelabelings: []
+  # Namespace of the ServiceMonitor, defaults to the release namespace
+  namespace: ""
+  path: /metrics
+  # Relabelings applied to the target before scraping
+  relabelings: []
+  scrapeTimeout: 10s
+  # Labels of the service copied to the metrics
+  targetLabels: []
+
+tolerations: []
+
+volumeMounts: []
+
+volumes: []
