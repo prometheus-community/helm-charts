@@ -1,0 +1,39 @@
+suite: test-connection
+templates:
+  - tests/test-connection.yaml
+tests:
+  - it: checks that the exporter serves metrics, also without a working login
+    asserts:
+      - equal:
+          path: spec.containers[0].args[0]
+          value: wget -qO- "http://RELEASE-NAME-prometheus-google-health-exporter:8080/metrics" | grep "^go_info"
+
+  - it: runs as the nonroot user with a read-only root filesystem
+    asserts:
+      - equal:
+          path: spec.securityContext.runAsUser
+          value: 65532
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: has no tolerations by default
+    asserts:
+      - notExists:
+          path: spec.tolerations
+
+  - it: uses the tolerations of the exporter
+    set:
+      tolerations:
+        - effect: NoSchedule
+          key: dedicated
+          operator: Equal
+          value: health
+    asserts:
+      - equal:
+          path: spec.tolerations
+          value:
+            - effect: NoSchedule
+              key: dedicated
+              operator: Equal
+              value: health
