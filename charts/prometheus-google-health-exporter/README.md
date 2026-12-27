@@ -63,10 +63,11 @@ describes every step.
 1. Create a Google Cloud project, enable the Google Health API, configure the consent screen (user type External, your
    account as test user) and create an OAuth client of type **Desktop app**.
 2. Set the publishing status of the app to **In production**. In Testing, Google lets refresh tokens expire after
-   7 days and the exporter fails with `invalid_grant` until you log in again. An unverified app works for up to
-   100 users after clicking through the "unverified app" warning. If Google demands a verification review for the
-   Health scopes before publishing, stay in Testing and log in weekly: the review needs a homepage and privacy policy
-   on a domain you own, which this chart can't provide.
+   7 days and the exporter fails with `invalid_grant` until you log in again. Google classifies all Google Health
+   API scopes as restricted, but caps unverified apps at 100 users in Testing and in production, so a published,
+   unverified app works for personal use after clicking through the "unverified app" warning. If Google still
+   demands a verification review before publishing, stay in Testing and log in weekly: for restricted scopes the
+   review includes a privacy and security assessment and a yearly re-verification.
 3. Run the login on your laptop with the same `DATA_TYPES` as `config.dataTypes`, it requests only the scopes these
    data types need. On Linux with the image, elsewhere with a release binary (`google-health-exporter login`):
 
@@ -80,9 +81,18 @@ describes every step.
 
 The login is the only step with an OAuth redirect, and it goes to the loopback address of the machine that runs it
 (`http://127.0.0.1:8085/callback`). Google allows loopback redirects for Desktop clients, also in production, and
-for Web application clients that register exactly this redirect URI. The
-exporter in the cluster only exchanges the refresh token for access tokens and receives no callbacks, so it needs no
-domain, Ingress or Gateway route.
+for Web application clients that register exactly this redirect URI. The exporter in the cluster only exchanges the
+refresh token for access tokens and receives no callbacks, so it needs no domain, Ingress or Gateway route. The consent
+in the browser is always a manual step: Google offers no service account or domain-wide delegation for the health data
+of a personal account.
+
+In production the refresh token doesn't expire by itself. Log in again and update the secret when:
+
+- you revoke the app's access in your Google account;
+- you add data types to `config.dataTypes` that need a scope you haven't granted yet: until then their polls fail and
+  `google_health_query_success` is 0;
+- the account has more than 100 refresh tokens for the same OAuth client: every login creates one, and Google
+  silently invalidates the oldest.
 
 ## Configuration
 
