@@ -71,8 +71,9 @@ describes every step.
    data types need. On Linux with the image, elsewhere with a release binary (`google-health-exporter login`):
 
    ```console
+   mkdir -p data
    docker run --rm -it --network host --user "$(id -u)" -v "$PWD/data:/data" \
-     -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET \
+     -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET -e DATA_TYPES \
      ghcr.io/monotek/google-health-connect-exporter login
    jq -r .refresh_token data/token.json
    ```
@@ -122,7 +123,7 @@ credentials:
 
 Other environment variables, also from other secrets, can be passed with `extraEnv` and `extraEnvFrom`.
 
-A failed poll doesn't stop the exporter: it logs the API's error, sets `google_health_query_success` to 0 and tries
+A failed poll doesn't stop the exporter: it logs the error from the API, sets `google_health_query_success` to 0 and tries
 again after `config.pollInterval`.
 
 ### Polling
