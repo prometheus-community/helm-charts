@@ -86,7 +86,10 @@ refresh token for access tokens and receives no callbacks, so it needs no domain
 in the browser is always a manual step: Google offers no service account or domain-wide delegation for the health data
 of a personal account.
 
-In production the refresh token doesn't expire by itself. Log in again and update the secret when:
+In production the refresh token doesn't expire by itself. Log in again and update the refresh token when the cases
+below occur. With `credentials.refreshToken`, `helm upgrade` restarts the exporter with the new token. With
+`credentials.existingSecret`, the pod reads the secret only at its start: restart it after updating the secret with
+`kubectl rollout restart deployment/[DEPLOYMENT_NAME]`, using the name from the notes `helm install` prints.
 
 - you revoke the app's access in your Google account;
 - you add data types to `config.dataTypes` that need a scope you haven't granted yet: until then their polls fail and
