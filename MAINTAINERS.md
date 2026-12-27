@@ -98,6 +98,10 @@
 
 - arslanbekov (<arslanbekov@gmail.com> / @arslanbekov)
 
+### prometheus-google-health-exporter
+
+- monotek (<monotek23@gmail.com> / @monotek)
+
 ### prometheus-ipmi-exporter
 
 - lexfrei (<f@lex.la> / @lexfrei)
