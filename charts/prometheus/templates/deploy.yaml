@@ -2,9 +2,9 @@ apiVersion: apps/v1
 {{- if .Values.server.statefulSet.enabled }}
 kind: StatefulSet
 metadata:
-  {{- if .Values.server.deploymentAnnotations }}
+  {{- with merge (dict) (.Values.server.statefulSet.annotations | default dict) (.Values.server.deploymentAnnotations | default dict) }}
   annotations:
-    {{ toYaml .Values.server.deploymentAnnotations | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   labels:
     {{- include "prometheus.server.labels" . | nindent 4 }}
@@ -14,6 +14,10 @@ metadata:
 {{- else if .Values.server.daemonSet.enabled }}
 kind: DaemonSet
 metadata:
+  {{- with .Values.server.daemonSet.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   labels:
     {{- include "prometheus.server.labels" . | nindent 4 }}
     {{- with .Values.server.daemonSet.labels }}
