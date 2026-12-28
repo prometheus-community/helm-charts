@@ -74,3 +74,50 @@ tests:
               - create
               - update
               - delete
+
+  - it: should grant the operator access to daemonsets when the PrometheusAgentDaemonSet feature gate is a quoted true
+    set:
+      prometheusOperator.featureGates:
+        PrometheusAgentDaemonSet: "true"
+    asserts:
+      - contains:
+          path: rules
+          content:
+            resources:
+              - daemonsets
+          any: true
+
+  - it: should not grant access to daemonsets when only other feature gates are set
+    set:
+      prometheusOperator.featureGates:
+        StatusForConfigurationResources: true
+    asserts:
+      - notContains:
+          path: rules
+          content:
+            resources:
+              - daemonsets
+          any: true
+
+  - it: should render without access to daemonsets when featureGates is null
+    set:
+      prometheusOperator.featureGates: null
+    asserts:
+      - notContains:
+          path: rules
+          content:
+            resources:
+              - daemonsets
+          any: true
+
+  - it: should not grant access to daemonsets when the feature gate is only set through extraArgs
+    set:
+      prometheusOperator.extraArgs:
+        - --feature-gates=PrometheusAgentDaemonSet=true
+    asserts:
+      - notContains:
+          path: rules
+          content:
+            resources:
+              - daemonsets
+          any: true
