@@ -33,3 +33,23 @@ true
 {{- include "kube-prometheus-stack.prometheus-operator-webhook.tlsSecretKeys" . -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+YAML map telling which kubelet objects the operator may manage: endpoints, endpointslices, or none.
+Flags in extraArgs override the ones set by the chart, so any kubelet flag there keeps both.
+*/}}
+{{- define "kube-prometheus-stack.operator.kubeletObjects" -}}
+{{- $op := .Values.prometheusOperator -}}
+{{- $override := contains "-kubelet-" (tpl (toYaml $op.extraArgs) .) -}}
+endpoints: {{ or $override (and $op.kubeletService.enabled $op.kubeletEndpointsEnabled) | ternary true false }}
+endpointslices: {{ or $override (and $op.kubeletService.enabled $op.kubeletEndpointSliceEnabled) | ternary true false }}
+{{- end -}}
+
+{{/*
+"true" when the permissions on these objects are granted by a Role in the namespace of the kubelet service.
+*/}}
+{{- define "kube-prometheus-stack.operator.kubeletNamespacedRole" -}}
+{{- with .Values.prometheusOperator.kubeletService -}}
+{{- if and .enabled .namespacedRole -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
