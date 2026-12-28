@@ -1,6 +1,7 @@
 {{- if and .Values.config.datasource.passwordSecret .Values.config.datasource.password -}}
 {{ fail (printf "ERROR: only one of .Values.config.datasource.passwordSecret and .Values.config.datasource.password must be defined") }}
 {{- end -}}
+{{- $usePasswordFile := and .Values.config.datasource.passwordFile (not .Values.config.datasourceSecret) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,7 +48,23 @@ spec:
       {{- end }}
       containers:
         - name: {{ .Chart.Name }}
-          command: 
+          {{- if $usePasswordFile }}
+          # The exporter cannot read a password file itself; lib/pq takes the password from PGPASSWORD.
+          # "$$(" is the Kubernetes escape for a literal "$(". The args below arrive as "$@".
+          command:
+          - /bin/sh
+          - -c
+          - |
+            if ! PGPASSWORD=$$(cat -- "$DATA_SOURCE_PASS_FILE") || [ -z "$PGPASSWORD" ]; then
+              echo "ERROR: passwordFile '$DATA_SOURCE_PASS_FILE' is missing, unreadable or empty" >&2
+              exit 1
+            fi
+            export PGPASSWORD
+            exec /bin/pgbouncer_exporter "$@"
+          - pgbouncer_exporter
+          {{- else }}
+          command:
+          {{- end }}
           args:
           - "--web.listen-address=:{{ .Values.service.targetPort }}"
           {{- if .Values.config.logLevel }}
@@ -56,7 +73,7 @@ spec:
           {{- if .Values.config.logFormat }}
           - "--log.format={{ .Values.config.logFormat }}"
           {{- end }}
-          - "--pgBouncer.connectionString=user={{ .Values.config.datasource.user }} password='$(DATA_SOURCE_PASS)' host={{ .Values.config.datasource.host }} port={{ .Values.config.datasource.port }} dbname={{ .Values.config.datasource.database }} sslmode='{{ .Values.config.datasource.sslmode }}'"
+          - "--pgBouncer.connectionString=user={{ .Values.config.datasource.user }} {{ if not $usePasswordFile }}password='$(DATA_SOURCE_PASS)' {{ end }}host={{ .Values.config.datasource.host }} port={{ .Values.config.datasource.port }} dbname={{ .Values.config.datasource.database }} sslmode='{{ .Values.config.datasource.sslmode }}'"
           {{- with .Values.config.extraArgs }}
           {{- toYaml . | nindent 10 }}
           {{- end }}
@@ -74,7 +91,7 @@ spec:
             value: {{ .Values.config.datasource.user }}
           {{- if .Values.config.datasource.passwordFile }}
           - name: DATA_SOURCE_PASS_FILE
-            value: {{ .Values.config.datasource.passwordFile }}
+            value: {{ .Values.config.datasource.passwordFile | quote }}
           {{- else }}
           - name: DATA_SOURCE_PASS
             valueFrom:
