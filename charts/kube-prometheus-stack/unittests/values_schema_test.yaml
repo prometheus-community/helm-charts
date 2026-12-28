@@ -1,0 +1,177 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test values schema
+templates:
+  - extra-objects.yaml
+tests:
+  - it: should reject unknown top-level values
+    set:
+      prometheusSpec.replicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties 'prometheusSpec' not allowed"
+
+  - it: should reject unknown nested values
+    set:
+      prometheus.prometheusSpec.retentionDays: 10
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/prometheus/prometheusSpec': additional properties 'retentionDays' not allowed"
+
+  - it: should reject misspelled values of a component
+    set:
+      alertmanager.ingres.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/alertmanager': additional properties 'ingres' not allowed"
+
+  - it: should reject unknown keys of the Thanos object storage configuration
+    set:
+      prometheus.prometheusSpec.thanos.objectStorageConfig.existingSecrets.name: thanos
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/prometheus/prometheusSpec/thanos/objectStorageConfig': additional properties 'existingSecrets' not allowed"
+
+  - it: should reject unknown keys in additional routes
+    set:
+      prometheus.route.internal.hostname: prometheus.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/prometheus/route/internal': additional properties 'hostname' not allowed"
+
+  - it: should reject unknown keys in list items
+    set:
+      prometheus.additionalServiceMonitors:
+        - name: app
+          endpoint: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/prometheus/additionalServiceMonitors/0': additional properties 'endpoint' not allowed"
+
+  - it: should reject unknown keys in the additional service monitors map
+    set:
+      prometheus.additionalServiceMonitors.app.endpoint: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/prometheus/additionalServiceMonitors/app': additional properties 'endpoint' not allowed"
+
+  - it: should reject unknown rule groups
+    set:
+      defaultRules.rules.etdc: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/defaultRules/rules': additional properties 'etdc' not allowed"
+
+  - it: should reject values of the wrong type
+    set:
+      prometheus.enabled: enabled
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/prometheus/enabled': got string, want"
+
+  - it: should accept arbitrary keys under global
+    set:
+      global.parentChartSetting: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should accept the enabled key set by a parent chart condition
+    set:
+      enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should accept null to remove default values
+    set:
+      alertmanager.config: null
+      kubelet.serviceMonitor.authorization: null
+      prometheus.podDisruptionBudget:
+        minAvailable: null
+        maxUnavailable: 1
+      prometheusOperator:
+        livenessProbe: null
+        resources: null
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should accept null to remove keys of free-form maps
+    set:
+      commonLabels.team: null
+      prometheus.ingress.annotations.foo: null
+      prometheusOperator.env.FOO: null
+      defaultRules.disabled.Watchdog: null
+      customRules.Watchdog.for: null
+      prometheus.additionalServiceMonitors.app.name: null
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should accept alternative types
+    set:
+      grafana.sidecar.dashboards.searchNamespace:
+        - monitoring
+      prometheusOperator.env.GOGC: 50
+      prometheusOperator.prometheusInstanceNamespaces: monitoring,apps
+      prometheus.service.targetPort: http-web
+      prometheus.prometheusSpec.arbitraryFSAccessThroughSMs.deny: true
+      prometheus.prometheusSpec.enforcedSampleLimit: 1000
+      prometheus.prometheusSpec.additionalScrapeConfigs: |
+        - job_name: test
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should accept arbitrary keys in Kubernetes objects
+    set:
+      crds.upgradeJob.podSecurityContext.supplementalGroups: [1000]
+      prometheusOperator.livenessProbe.httpGet.path: /healthz
+      prometheusOperator.readinessProbe.httpGet.path: /healthz
+      prometheusOperator.admissionWebhooks.deployment.livenessProbe.httpGet.path: /healthz
+      prometheusOperator.affinity.nodeAffinity: {}
+      prometheusOperator.resources.claims:
+        - name: claim
+      prometheusOperator.tolerations:
+        - operator: Exists
+      prometheus.prometheusSpec.securityContext.seLinuxOptions.level: s0
+      prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.storageClassName: fast
+      prometheus.prometheusSpec.thanos.objectStorageConfig.existingSecret.name: thanos
+      prometheus.prometheusSpec.topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys:
+            - pod-template-hash
+      prometheus.route.main.matches:
+        - path:
+            type: PathPrefix
+            value: /
+          headers:
+            - name: X-Scope-OrgID
+              value: tenant
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should accept arbitrary keys in the Alertmanager configuration and subchart values
+    set:
+      alertmanager.config.time_intervals:
+        - name: weekend
+      grafana:
+        grafana.ini:
+          server:
+            root_url: https://grafana.example.com
+        sidecar:
+          dashboards:
+            folderAnnotation: grafana_folder
+        persistence:
+          enabled: true
+      kube-state-metrics.collectors:
+        - pods
+      prometheus-node-exporter.tolerations:
+        - operator: Exists
+      prometheus-windows-exporter.image.tag: 0.0.0
+    asserts:
+      - hasDocuments:
+          count: 0

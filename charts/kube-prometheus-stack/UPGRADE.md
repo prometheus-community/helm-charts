@@ -1,5 +1,35 @@
 # Upgrade
 
+## From 96.x to 97.x
+
+This version adds a `values.schema.json` and rejects unknown values at every level. Previously, a misspelled or
+misplaced key, for example `prometheus.prometheusSpec.retentionDays`, was silently ignored.
+
+Every installation whose values contain a key that is not listed in `values.yaml` is affected. `helm install`,
+`helm upgrade`, `helm template` and `helm lint` then fail with a message such as:
+
+```console
+- at '/prometheus/prometheusSpec': additional properties 'retentionDays' not allowed
+```
+
+Run `helm template` with your values against the new version before you upgrade, and remove or correct every key that the
+error message lists. The types of known values are validated as well, for example an image tag has to be a string
+(`tag: "1.37"` instead of `tag: 1.37`) and the values of labels and annotations have to be strings.
+
+- **Custom top-level keys**, for example YAML anchors (`_common: &common`) or your own values that are referenced from
+  templated values like `extraManifests`, are rejected. Move them below `global`, which accepts arbitrary keys, and
+  reference them as `.Values.global.<key>`.
+- **Free-form values stay open.** These are `global`, the Alertmanager configuration, labels, annotations and Kubernetes
+  or Prometheus Operator objects such as probes, resources, security contexts, affinity and `tlsConfig`.
+- **Subchart values** (`grafana`, `kube-state-metrics`, `prometheus-node-exporter` and `prometheus-windows-exporter`) may
+  contain any key of the subchart. The types of the `grafana` keys that `values.yaml` lists are validated, and
+  `grafana.operator`, which is owned by this chart, rejects unknown keys.
+- **Fields of the custom resources that this chart does not support directly** belong to `additionalConfig` of
+  `alertmanagerSpec`, `prometheusSpec` or `thanosRulerSpec`.
+
+Keys that the templates supported but `values.yaml` did not list are now documented there and keep working, for example
+`alertmanager.ingress.extraPaths` and `kubelet.serviceMonitor.scrapeTimeout`.
+
 ## From 95.x to 96.x
 
 This version enables the `distroless` variant of the `alertmanager` image by default.

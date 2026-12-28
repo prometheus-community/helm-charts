@@ -7,6 +7,13 @@ set -euo pipefail
 
   cd "${SCRIPT_DIR}/../"
 
+  helm schema
+  if ! git diff "$GITHUB_SHA" --color=always --exit-code; then
+    echo "Please run 'helm schema' inside the chart directory"
+
+    exit 1
+  fi
+
   ./hack/update_crds.sh
   if ! git diff "$GITHUB_SHA" --color=always --exit-code; then
     echo "Please run ./hack/update_crds.sh"
