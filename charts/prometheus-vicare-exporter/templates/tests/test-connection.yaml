@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "prometheus-vicare-exporter.fullname" . }}-test-connection"
+  labels:
+    {{- include "prometheus-vicare-exporter.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: wget
+      image: busybox
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
+      command: ["sh", "-c"]
+      # vicare_up is exported even when the login fails, e.g. with dummy credentials
+      args:
+        - wget -qO- "http://{{ include "prometheus-vicare-exporter.fullname" . }}:{{ .Values.service.port }}/metrics" | grep "^vicare_up "
+  restartPolicy: Never
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}

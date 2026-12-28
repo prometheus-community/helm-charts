@@ -1,0 +1,20 @@
+The exporter fetches metrics from the ViCare API every {{ .Values.config.pollInterval }} seconds.
+
+1. Show the metrics:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "prometheus-vicare-exporter.fullname" . }} {{ .Values.service.port }}
+  curl -s http://127.0.0.1:{{ .Values.service.port }}/metrics | grep -v "^#"
+
+2. Check the login: "vicare_up 1" means the login and the last fetch from the ViCare API worked. With
+   "vicare_up 0", the exporter logs the cause:
+
+  kubectl --namespace {{ .Release.Namespace }} logs deployment/{{ include "prometheus-vicare-exporter.fullname" . }}
+
+   "vicare_device_up 0" marks a single device whose features couldn't be fetched.
+
+The password login needs the credentials of the Viessmann developer portal, see
+https://github.com/monotek/vicare-exporter/blob/main/docs/viessmann-portal.md
+{{- if not .Values.serviceMonitor.enabled }}
+
+To let the Prometheus Operator scrape the exporter, set serviceMonitor.enabled=true.
+{{- end }}

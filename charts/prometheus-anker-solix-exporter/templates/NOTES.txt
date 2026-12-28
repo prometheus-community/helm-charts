@@ -1,0 +1,18 @@
+The exporter fetches metrics from the Anker Solix Cloud every {{ .Values.config.pollInterval }} seconds.
+
+1. Show the metrics:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "prometheus-anker-solix-exporter.fullname" . }} {{ .Values.service.port }}
+  curl -s http://127.0.0.1:{{ .Values.service.port }}/metrics | grep "^anker_"
+
+2. Check the login: the anker_* metrics appear after the first successful fetch. Without them, the
+   exporter logs the cause, e.g. "Email address or password incorrect":
+
+  kubectl --namespace {{ .Release.Namespace }} logs deployment/{{ include "prometheus-anker-solix-exporter.fullname" . }}
+
+The exporter logs in with the email and password of the Anker account that owns the system, see
+"Access to the Anker Solix API" in the chart README.
+{{- if not .Values.serviceMonitor.enabled }}
+
+To let the Prometheus Operator scrape the exporter, set serviceMonitor.enabled=true.
+{{- end }}
