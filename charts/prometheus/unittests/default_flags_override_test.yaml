@@ -1,0 +1,35 @@
+suite: test server.defaultFlagsOverride
+templates:
+  - deploy.yaml
+tests:
+  - it: should render the default flags when defaultFlagsOverride is empty
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].args
+          content: --storage.tsdb.path=/data
+
+  - it: should render a list as is
+    set:
+      server.defaultFlagsOverride:
+        - --agent
+        - --config.file=/etc/config/prometheus.yml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value:
+            - --agent
+            - --config.file=/etc/config/prometheus.yml
+
+  - it: should render a string with tpl
+    set:
+      server.defaultFlagsOverride: |
+        - --agent
+        - --config.file={{ .Values.server.configPath }}
+        - --storage.agent.path={{ .Values.server.persistentVolume.mountPath }}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value:
+            - --agent
+            - --config.file=/etc/config/prometheus.yml
+            - --storage.agent.path=/data
