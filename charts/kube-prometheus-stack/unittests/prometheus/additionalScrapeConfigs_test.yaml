@@ -19,7 +19,19 @@ tests:
       - hasDocuments:
           count: 0
 
-  - it: should merge jobs across values files and render them in key order
+  - it: should use the map key when job_name is omitted
+    set:
+      prometheus.prometheusSpec.additionalScrapeConfigs:
+        api: {}
+    asserts:
+      - equal:
+          path: data["additional-scrape-configs.yaml"]
+          decodeBase64: true
+          parse: yaml
+          value:
+            - job_name: api
+
+  - it: should merge jobs in key order and fall back to the key when an overlay clears job_name
     values:
       - fixtures/additional-scrape-configs-base.values
       - fixtures/additional-scrape-configs-overlay.values
