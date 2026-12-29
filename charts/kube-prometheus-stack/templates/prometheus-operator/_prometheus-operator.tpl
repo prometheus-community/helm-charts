@@ -47,9 +47,14 @@ endpointslices: {{ or $override (and $op.kubeletService.enabled $op.kubeletEndpo
 
 {{/*
 "true" when the permissions on these objects are granted by a Role in the namespace of the kubelet service.
+A --kubelet-service flag in extraArgs could point the operator to another namespace than the Role, so it is rejected.
 */}}
 {{- define "kube-prometheus-stack.operator.kubeletNamespacedRole" -}}
-{{- with .Values.prometheusOperator.kubeletService -}}
-{{- if and .enabled .namespacedRole -}}true{{- end -}}
+{{- $op := .Values.prometheusOperator -}}
+{{- if and $op.kubeletService.enabled $op.kubeletService.namespacedRole -}}
+{{- if contains "-kubelet-service" (tpl (toYaml $op.extraArgs) .) -}}
+{{- fail "prometheusOperator.kubeletService.namespacedRole does not support --kubelet-service in prometheusOperator.extraArgs. Set prometheusOperator.kubeletService.namespace and prometheusOperator.kubeletService.name instead." -}}
+{{- end -}}
+true
 {{- end -}}
 {{- end -}}

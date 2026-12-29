@@ -145,3 +145,39 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: should fail when namespacedRole is combined with a kubelet service in extraArgs
+    template: prometheus-operator/role-kubelet.yaml
+    set: &namespacedRoleWithOverride
+      prometheusOperator.kubeletService.namespacedRole: true
+      prometheusOperator.extraArgs:
+        - --kubelet-service=metrics/kps-kubelet
+    asserts:
+      - failedTemplate:
+          errorPattern: namespacedRole does not support --kubelet-service in prometheusOperator.extraArgs
+
+  - it: should keep the cluster-wide permissions with that override when the kubelet service is disabled
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      <<: *namespacedRoleWithOverride
+      prometheusOperator.kubeletService.enabled: false
+    asserts:
+      - contains: *servicesAndEndpoints
+      - contains: *nodes
+      - contains: *endpointslices
+
+  - it: should allow other kubelet flags in extraArgs with namespacedRole
+    template: prometheus-operator/role-kubelet.yaml
+    set:
+      prometheusOperator.kubeletService.namespacedRole: true
+      prometheusOperator.extraArgs:
+        - --kubelet-endpointslice=true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: rules
+          content:
+            resources: [endpointslices]
+          any: true
+        documentIndex: 0
