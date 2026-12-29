@@ -1,0 +1,52 @@
+{{- if and .Values.prometheusOperator.enabled .Values.global.rbac.create (include "kube-prometheus-stack.operator.kubeletNamespacedRole" .) }}
+{{- $kubelet := include "kube-prometheus-stack.operator.kubeletObjects" . | fromYaml }}
+{{- if or $kubelet.endpoints $kubelet.endpointslices }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ template "kube-prometheus-stack.operator.fullname" . }}-kubelet
+  namespace: {{ .Values.prometheusOperator.kubeletService.namespace }}
+  labels:
+    {{- include "kube-prometheus-stack.prometheus-operator.labels" . | nindent 4 }}
+rules:
+{{- if $kubelet.endpoints }}
+- apiGroups:
+  - ""
+  resources:
+  - endpoints
+  verbs:
+  - get
+  - create
+  - update
+  - delete
+{{- end }}
+{{- if $kubelet.endpointslices }}
+- apiGroups:
+  - discovery.k8s.io
+  resources:
+  - endpointslices
+  verbs:
+  - get
+  - create
+  - list
+  - update
+  - delete
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ template "kube-prometheus-stack.operator.fullname" . }}-kubelet
+  namespace: {{ .Values.prometheusOperator.kubeletService.namespace }}
+  labels:
+    {{- include "kube-prometheus-stack.prometheus-operator.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ template "kube-prometheus-stack.operator.fullname" . }}-kubelet
+subjects:
+- kind: ServiceAccount
+  name: {{ template "kube-prometheus-stack.operator.serviceAccountName" . }}
+  namespace: {{ template "kube-prometheus-stack.namespace" . }}
+{{- end }}
+{{- end }}

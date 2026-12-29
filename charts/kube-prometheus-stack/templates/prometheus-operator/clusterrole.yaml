@@ -1,5 +1,7 @@
 {{/* This file is based on https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/rbac.md */}}
 {{- if and .Values.prometheusOperator.enabled .Values.global.rbac.create }}
+{{- $kubelet := include "kube-prometheus-stack.operator.kubeletObjects" . | fromYaml }}
+{{- $namespacedRole := include "kube-prometheus-stack.operator.kubeletNamespacedRole" . }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -112,12 +114,15 @@ rules:
   resources:
   - services
   - services/finalizers
+  {{- if and $kubelet.endpoints (not $namespacedRole) }}
   - endpoints
+  {{- end }}
   verbs:
   - get
   - create
   - update
   - delete
+{{- if or $kubelet.endpoints $kubelet.endpointslices }}
 - apiGroups:
   - ""
   resources:
@@ -125,6 +130,7 @@ rules:
   verbs:
   - list
   - watch
+{{- end }}
 - apiGroups:
   - ""
   resources:
@@ -155,6 +161,7 @@ rules:
   - storageclasses
   verbs:
   - get
+{{- if and $kubelet.endpointslices (not $namespacedRole) }}
 - apiGroups:
   - discovery.k8s.io
   resources:
@@ -166,4 +173,5 @@ rules:
   - watch
   - update
   - delete
+{{- end }}
 {{- end }}
