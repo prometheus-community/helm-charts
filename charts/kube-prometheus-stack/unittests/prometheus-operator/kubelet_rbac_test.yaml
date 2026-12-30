@@ -1,0 +1,183 @@
+suite: test prometheus-operator kubelet RBAC
+templates:
+  - prometheus-operator/clusterrole.yaml
+  - prometheus-operator/role-kubelet.yaml
+release:
+  name: kps
+  namespace: monitoring
+tests:
+  - it: should grant endpoints and nodes cluster-wide, and no endpointslices, by default
+    template: prometheus-operator/clusterrole.yaml
+    asserts:
+      - contains: &servicesAndEndpoints
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: [services, services/finalizers, endpoints]
+            verbs: [get, create, update, delete]
+      - contains: &nodes
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: [nodes]
+            verbs: [list, watch]
+      - notContains: &endpointslices
+          path: rules
+          content:
+            apiGroups: [discovery.k8s.io]
+            resources: [endpointslices]
+            verbs: [get, create, list, watch, update, delete]
+
+  - it: should grant endpointslices cluster-wide when they are managed
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      prometheusOperator.kubeletEndpointSliceEnabled: true
+    asserts:
+      - contains: *servicesAndEndpoints
+      - contains: *nodes
+      - contains: *endpointslices
+
+  - it: should not grant endpoints, endpointslices or nodes when the kubelet service is disabled
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      prometheusOperator.kubeletService.enabled: false
+      prometheusOperator.kubeletEndpointSliceEnabled: true
+    asserts:
+      - contains: &servicesOnly
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: [services, services/finalizers]
+            verbs: [get, create, update, delete]
+      - notContains: *nodes
+      - notContains: *endpointslices
+
+  - it: should keep every kubelet permission when extraArgs sets a kubelet flag
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      prometheusOperator.kubeletService.enabled: false
+      prometheusOperator.extraArgs:
+        - --kubelet-service=kube-system/kubelet
+    asserts:
+      - contains: *servicesAndEndpoints
+      - contains: *nodes
+      - contains: *endpointslices
+
+  - it: should keep every kubelet permission when a templated extraArgs sets a kubelet flag
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      kubeletFlag: --kubelet-service
+      prometheusOperator.kubeletService.enabled: false
+      prometheusOperator.extraArgs:
+        - "{{ .Values.kubeletFlag }}=kube-system/kubelet"
+    asserts:
+      - contains: *servicesAndEndpoints
+      - contains: *nodes
+      - contains: *endpointslices
+
+  - it: should not create a role in another namespace by default
+    template: prometheus-operator/role-kubelet.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should move endpoints and endpointslices out of the clusterrole with namespacedRole
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      prometheusOperator.kubeletEndpointSliceEnabled: true
+      prometheusOperator.kubeletService.namespacedRole: true
+    asserts:
+      - contains: *servicesOnly
+      - contains: *nodes
+      - notContains: *endpointslices
+
+  - it: should grant them in the namespace of the kubelet service with namespacedRole
+    template: prometheus-operator/role-kubelet.yaml
+    set:
+      prometheusOperator.kubeletEndpointSliceEnabled: true
+      prometheusOperator.kubeletService.namespacedRole: true
+      prometheusOperator.kubeletService.namespace: kubelet-metrics
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.namespace
+          value: kubelet-metrics
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: [endpoints]
+              verbs: [get, create, update, delete]
+            - apiGroups: [discovery.k8s.io]
+              resources: [endpointslices]
+              verbs: [get, create, list, update, delete]
+        documentIndex: 0
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: kps-kube-prometheus-stack-operator-kubelet
+        documentIndex: 1
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: kps-kube-prometheus-stack-operator
+              namespace: monitoring
+        documentIndex: 1
+
+  - it: should not create the role when the kubelet service or RBAC is disabled
+    template: prometheus-operator/role-kubelet.yaml
+    set:
+      prometheusOperator.kubeletService.namespacedRole: true
+      prometheusOperator.kubeletService.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should not create the role without RBAC
+    template: prometheus-operator/role-kubelet.yaml
+    set:
+      prometheusOperator.kubeletService.namespacedRole: true
+      global.rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should fail when namespacedRole is combined with a kubelet service in extraArgs
+    template: prometheus-operator/role-kubelet.yaml
+    set: &namespacedRoleWithOverride
+      prometheusOperator.kubeletService.namespacedRole: true
+      prometheusOperator.extraArgs:
+        - --kubelet-service=metrics/kps-kubelet
+    asserts:
+      - failedTemplate:
+          errorPattern: namespacedRole does not support --kubelet-service in prometheusOperator.extraArgs
+
+  - it: should keep the cluster-wide permissions with that override when the kubelet service is disabled
+    template: prometheus-operator/clusterrole.yaml
+    set:
+      <<: *namespacedRoleWithOverride
+      prometheusOperator.kubeletService.enabled: false
+    asserts:
+      - contains: *servicesAndEndpoints
+      - contains: *nodes
+      - contains: *endpointslices
+
+  - it: should allow other kubelet flags in extraArgs with namespacedRole
+    template: prometheus-operator/role-kubelet.yaml
+    set:
+      prometheusOperator.kubeletService.namespacedRole: true
+      prometheusOperator.extraArgs:
+        - --kubelet-endpointslice=true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: rules
+          content:
+            resources: [endpointslices]
+          any: true
+        documentIndex: 0
