@@ -386,29 +386,44 @@ tlsConfig:
 {{- end }}
 
 {{/*
+Name of the variant of prometheus.controlPlaneScrapeClass without authorization, for components scraped over http.
+*/}}
+{{- define "kube-prometheus-stack.controlPlane.httpScrapeClassName" -}}
+{{ .Values.prometheus.controlPlaneScrapeClass.name }}-http
+{{- end -}}
+
+{{/*
 Scrape class of a control-plane ServiceMonitor: its own serviceMonitor.scrapeClass, otherwise
 prometheus.controlPlaneScrapeClass when that is enabled. Takes a dict with "serviceMonitor" and "root".
+Set "http" to true when the component is scraped over http, to select the variant without authorization.
 */}}
 {{- define "kube-prometheus-stack.controlPlane.scrapeClass" -}}
 {{- $controlPlaneScrapeClass := .root.Values.prometheus.controlPlaneScrapeClass -}}
 {{- if .serviceMonitor.scrapeClass -}}
 {{ .serviceMonitor.scrapeClass }}
 {{- else if and .root.Values.prometheus.enabled $controlPlaneScrapeClass.enabled -}}
+{{- if .http -}}
+{{ include "kube-prometheus-stack.controlPlane.httpScrapeClassName" .root }}
+{{- else -}}
 {{ $controlPlaneScrapeClass.name }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 
 {{/*
 Authorization of a control-plane ServiceMonitor endpoint. Left out when the ServiceMonitor uses
 prometheus.controlPlaneScrapeClass, as an endpoint's own authorization takes precedence over its scrape class.
-Takes a dict with "serviceMonitor" and "root".
+Takes a dict with "serviceMonitor" and "root". Set "http" to true when the component is scraped over http: the
+default token Secret is then left out, so that the token is not sent in clear text. Other credentials are kept.
 */}}
 {{- define "kube-prometheus-stack.controlPlane.authorization" -}}
 {{- $controlPlaneScrapeClass := .root.Values.prometheus.controlPlaneScrapeClass -}}
 {{- if not (and .root.Values.prometheus.enabled $controlPlaneScrapeClass.enabled (eq (include "kube-prometheus-stack.controlPlane.scrapeClass" .) $controlPlaneScrapeClass.name)) -}}
 {{- with .serviceMonitor.authorization -}}
+{{- if not (and $.http (contains "kube-prometheus-stack.prometheus.tokenSecretName" (toYaml .))) -}}
 authorization:
   {{- tpl (toYaml .) $.root | nindent 2 }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

@@ -1,5 +1,20 @@
 # Upgrade
 
+## From 96.x to 97.x
+
+The coreDns, kubeDns, kubeEtcd and kubeProxy ServiceMonitors no longer send the Prometheus service account token while
+they scrape over http, where it was exposed in clear text. These endpoints do not check the token by default.
+
+- The default `authorization` is only rendered with `kubeEtcd.serviceMonitor.scheme: https` or
+  `kubeProxy.serviceMonitor.https: true`. An `authorization` that references your own Secret is still rendered.
+- With `prometheus.controlPlaneScrapeClass.enabled: true`, these components select a second class named
+  `<name>-http` while they scrape over http. It has the same settings, but no `authorization`. An `authorization` that
+  references your own Secret now applies to them again, as this class does not replace it.
+
+If something in front of one of these endpoints requires the token over http, reference the Secret by its literal name
+in `<component>.serviceMonitor.authorization.credentials.name`, or set `<component>.serviceMonitor.scrapeClass` to the
+name of the control-plane class.
+
 ## From 95.x to 96.x
 
 This version enables the `distroless` variant of the `alertmanager` image by default.

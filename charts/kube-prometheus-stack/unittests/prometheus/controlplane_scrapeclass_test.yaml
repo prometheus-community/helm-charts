@@ -10,7 +10,7 @@ tests:
       - notExists:
           path: spec.scrapeClasses
 
-  - it: should define the control-plane scrape class with the projected service account token when enabled
+  - it: should define the control-plane scrape class and its variant without authorization when enabled
     set:
       prometheus.controlPlaneScrapeClass.enabled: true
     asserts:
@@ -21,6 +21,29 @@ tests:
               authorization:
                 type: Bearer
                 credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+            - name: kube-prometheus-stack-control-plane-http
+
+  - it: should keep additional settings in the variant without authorization
+    set:
+      prometheus.controlPlaneScrapeClass:
+        enabled: true
+        name: cp
+        default: true
+        relabelings: &relabelings
+          - targetLabel: cluster
+            replacement: test
+    asserts:
+      - equal:
+          path: spec.scrapeClasses
+          value:
+            - name: cp
+              default: true
+              authorization:
+                type: Bearer
+                credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+              relabelings: *relabelings
+            - name: cp-http
+              relabelings: *relabelings
 
   - it: should append the control-plane scrape class to user-defined scrape classes
     set:
@@ -31,11 +54,13 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.scrapeClasses
-          count: 2
+          count: 3
       - equal:
           path: spec.scrapeClasses[0].name
           value: custom
       - equal:
           path: spec.scrapeClasses[1].name
           value: kube-prometheus-stack-control-plane
-
+      - equal:
+          path: spec.scrapeClasses[2].name
+          value: kube-prometheus-stack-control-plane-http
