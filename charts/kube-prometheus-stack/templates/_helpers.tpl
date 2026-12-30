@@ -428,6 +428,47 @@ authorization:
 {{- end -}}
 {{- end -}}
 
+{{/* "true" when the node-local agent scrapes the control plane (prometheus.controlPlaneAgent) */}}
+{{- define "kube-prometheus-stack.controlPlaneAgent.enabled" -}}
+{{- if and .Values.prometheus.enabled .Values.prometheus.controlPlaneAgent.enabled -}}
+{{- if .Values.prometheus.agentMode -}}
+{{- fail "prometheus.controlPlaneAgent cannot be combined with prometheus.agentMode" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when the node-local agent scrapes this component, in place of its Service and ServiceMonitor.
+A component with explicit endpoints runs outside of the cluster and stays on its ServiceMonitor.
+Takes a dict with "component" (the values of e.g. kubeEtcd) and "root".
+*/}}
+{{- define "kube-prometheus-stack.controlPlaneAgent.scrapes" -}}
+{{- if and (include "kube-prometheus-stack.controlPlaneAgent.enabled" .root) .root.Values.kubernetesServiceMonitors.enabled .component.enabled .component.serviceMonitor.enabled (not .component.endpoints) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "kube-prometheus-stack.controlPlaneAgent.fullname" -}}
+{{ include "kube-prometheus-stack.fullname" . }}-control-plane
+{{- end -}}
+
+{{/* Labels without "release", which the podMonitorSelector of Prometheus matches by default */}}
+{{- define "kube-prometheus-stack.controlPlaneAgent.labels" -}}
+app: {{ include "kube-prometheus-stack.name" . }}-control-plane-agent
+app.kubernetes.io/component: control-plane-agent
+{{- toYaml (omit (include "kube-prometheus-stack.labels" . | fromYaml) "release") | nindent 0 }}
+{{- end -}}
+
+{{/* Operator feature gates. The control-plane agent needs PrometheusAgentDaemonSet. */}}
+{{- define "kube-prometheus-stack.operator.featureGates" -}}
+{{- $gates := deepCopy (.Values.prometheusOperator.featureGates | default dict) -}}
+{{- if include "kube-prometheus-stack.controlPlaneAgent.enabled" . -}}
+{{- $_ := set $gates "PrometheusAgentDaemonSet" true -}}
+{{- end -}}
+{{- toYaml $gates -}}
+{{- end -}}
+
 {{/* To help configure anti-affinity rules for Prometheus pods */}}
 {{- define "kube-prometheus-stack.prometheus.pod-anti-affinity.matchExpressions" }}
 {{- if .Values.prometheus.agentMode }}

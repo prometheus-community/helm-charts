@@ -1,0 +1,88 @@
+{{- $scheduler := .Values.kubeScheduler }}
+{{- $controllerManager := .Values.kubeControllerManager }}
+{{- $schedulerHttps := eq (include "kube-prometheus-stack.kubeScheduler.insecureScrape" (list . false true $scheduler.serviceMonitor.https)) "true" }}
+{{- $controllerManagerHttps := eq (include "kube-prometheus-stack.kubeControllerManager.insecureScrape" (list . false true $controllerManager.serviceMonitor.https)) "true" }}
+{{- $components := list
+  (dict "name" "kube-etcd" "job" "kube-etcd" "values" .Values.kubeEtcd
+    "selector" (dict "component" "etcd")
+    "port" .Values.kubeEtcd.service.targetPort
+    "https" (eq .Values.kubeEtcd.serviceMonitor.scheme "https"))
+  (dict "name" "kube-scheduler" "job" (include "kube-prometheus-stack-kube-scheduler.name" .) "values" $scheduler
+    "selector" (dict "component" "kube-scheduler")
+    "port" (include "kube-prometheus-stack.kubeScheduler.insecureScrape" (list . 10251 10259 $scheduler.service.targetPort))
+    "https" $schedulerHttps "token" true)
+  (dict "name" "kube-controller-manager" "job" (include "kube-prometheus-stack-kube-controller-manager.name" .) "values" $controllerManager
+    "selector" (dict "component" "kube-controller-manager")
+    "port" (include "kube-prometheus-stack.kubeControllerManager.insecureScrape" (list . 10252 10257 $controllerManager.service.targetPort))
+    "https" $controllerManagerHttps "token" true)
+  (dict "name" "kube-proxy" "job" (include "kube-prometheus-stack-kube-proxy.name" .) "values" .Values.kubeProxy
+    "selector" (dict "k8s-app" "kube-proxy")
+    "port" .Values.kubeProxy.service.targetPort
+    "https" .Values.kubeProxy.serviceMonitor.https "token" true)
+}}
+{{- range $component := $components }}
+{{- $monitor := $component.values.serviceMonitor }}
+{{- if include "kube-prometheus-stack.controlPlaneAgent.scrapes" (dict "component" $component.values "root" $) }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "kube-prometheus-stack.controlPlaneAgent.fullname" $ }}-{{ $component.name }}
+  namespace: {{ include "kube-prometheus-stack.namespace" $ }}
+  labels:
+    {{- include "kube-prometheus-stack.controlPlaneAgent.labels" $ | nindent 4 }}
+spec:
+  {{- if and $component.https $component.token }}
+  scrapeClass: service-account-token
+  {{- end }}
+  {{- include "servicemonitor.scrapeLimits" $monitor | nindent 2 }}
+  selector:
+    matchLabels:
+      {{- toYaml ($component.values.service.selector | default $component.selector) | nindent 6 }}
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  podMetricsEndpoints:
+    {{- $endpoints := list $monitor }}
+    {{- if ($monitor.resource).enabled }}
+    {{- $endpoints = append $endpoints (merge (dict "path" "/metrics/resources") $monitor.resource) }}
+    {{- end }}
+    {{- range $endpoint := $endpoints }}
+    - scheme: {{ $component.https | ternary "https" "http" }}
+      {{- with $endpoint.path }}
+      path: {{ . }}
+      {{- end }}
+      {{- with $endpoint.interval }}
+      interval: {{ . }}
+      {{- end }}
+      {{- if $component.https }}
+      {{- with $monitor.tlsConfig }}
+      tlsConfig:
+        {{- tpl (toYaml .) $ | nindent 8 }}
+      {{- end }}
+      {{- end }}
+      relabelings:
+        - targetLabel: job
+          replacement: {{ $component.job }}
+        - targetLabel: endpoint
+          replacement: {{ $monitor.port }}
+        {{- /* keep the address of the node as instance, as all targets share 127.0.0.1 */}}
+        - sourceLabels: [__meta_kubernetes_pod_ip]
+          targetLabel: instance
+          replacement: "$1:{{ $component.port }}"
+        - sourceLabels: [__meta_kubernetes_pod_ip]
+          regex: (.*:.*)
+          targetLabel: instance
+          replacement: "[$1]:{{ $component.port }}"
+        - targetLabel: __address__
+          replacement: "127.0.0.1:{{ $component.port }}"
+        {{- with $endpoint.relabelings }}
+        {{- tpl (toYaml .) $ | nindent 8 }}
+        {{- end }}
+      {{- with $endpoint.metricRelabelings }}
+      metricRelabelings:
+        {{- tpl (toYaml .) $ | nindent 8 }}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}

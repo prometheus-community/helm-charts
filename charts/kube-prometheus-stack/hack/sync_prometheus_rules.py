@@ -189,6 +189,10 @@ alerts_without_additional_aggregation_labels = {
 }
 
 replacement_map = {
+    # The operator reports an agent in DaemonSet mode as unavailable, because it looks for a StatefulSet
+    'prometheus_operator_prometheus_agent_status_condition{status!="True",': {
+        'replacement': 'prometheus_operator_prometheus_agent_status_condition{status!="True",{{ $ignoredAgent }}',
+        'init': '{{- $ignoredAgent := include "kube-prometheus-stack.controlPlaneAgent.enabled" . | empty | ternary "" (printf "name!=\'%s\'," (include "kube-prometheus-stack.controlPlaneAgent.fullname" .)) }}'},
     'job="prometheus-operator"': {
         'replacement': 'job="{{ $operatorJob }}"',
         'init': '{{- $operatorJob := printf "%s-%s" (include "kube-prometheus-stack.fullname" .) "operator" }}'},

@@ -1,0 +1,65 @@
+{{- if include "kube-prometheus-stack.controlPlaneAgent.enabled" . }}
+{{- $agent := .Values.prometheus.controlPlaneAgent }}
+{{- $prometheusSpec := .Values.prometheus.prometheusSpec }}
+{{- if and $prometheusSpec.web.tlsConfig (not $agent.remoteWrite) }}
+{{- fail "prometheus.controlPlaneAgent.remoteWrite must be set when prometheus.prometheusSpec.web.tlsConfig is used" }}
+{{- end }}
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: PrometheusAgent
+metadata:
+  name: {{ include "kube-prometheus-stack.controlPlaneAgent.fullname" . }}
+  namespace: {{ include "kube-prometheus-stack.namespace" . }}
+  labels:
+    {{- include "kube-prometheus-stack.controlPlaneAgent.labels" . | nindent 4 }}
+spec:
+  {{- $registry := .Values.global.imageRegistry | default $prometheusSpec.image.registry }}
+  {{- $tag := $prometheusSpec.image.tag | empty | ternary "" (printf ":%s" $prometheusSpec.image.tag) }}
+  {{- $sha := $prometheusSpec.image.sha | empty | ternary "" (printf "@sha256:%s" $prometheusSpec.image.sha) }}
+  {{- $remoteWrite := $agent.remoteWrite }}
+  {{- if not $remoteWrite }}
+  {{- /* The Service would spread the samples over the replicas, so write to each of them */}}
+  {{- $remoteWrite = list }}
+  {{- $governingService := tpl ($prometheusSpec.serviceName | default "prometheus-operated") . }}
+  {{- range $i := until (int $prometheusSpec.replicas) }}
+  {{- $pod := printf "prometheus-%s-%d" (include "kube-prometheus-stack.prometheus.crname" $) $i }}
+  {{- $url := printf "http://%s.%s.%s.svc:9090%s/api/v1/write" $pod $governingService (include "kube-prometheus-stack.namespace" $) (trimSuffix "/" $prometheusSpec.routePrefix) }}
+  {{- $remoteWrite = append $remoteWrite (dict "url" $url) }}
+  {{- end }}
+  {{- end }}
+  {{- $spec := dict
+    "mode" "DaemonSet"
+    "hostNetwork" true
+    "listenLocal" true
+    "image" (printf "%s/%s%s%s" $registry $prometheusSpec.image.repository $tag $sha)
+    "imagePullPolicy" $prometheusSpec.image.pullPolicy
+    "version" ($prometheusSpec.version | default $prometheusSpec.image.tag)
+    "serviceAccountName" (include "kube-prometheus-stack.controlPlaneAgent.fullname" .)
+    "prometheusExternalLabelName" ""
+    "replicaExternalLabelName" ""
+    "podMonitorSelector" (dict "matchLabels" (dict "app.kubernetes.io/component" "control-plane-agent" "app.kubernetes.io/instance" .Release.Name))
+    "remoteWrite" $remoteWrite
+  }}
+  {{- /* Only selected for https, so that the token is never sent in clear text */}}
+  {{- $_ := set $spec "scrapeClasses" (list (dict
+    "name" "service-account-token"
+    "authorization" (dict "credentialsFile" "/var/run/secrets/kubernetes.io/serviceaccount/token")
+  )) }}
+  {{- /* The operator gives a DaemonSet agent no volume for its write-ahead log:
+         https://github.com/prometheus-operator/prometheus-operator/issues/7812 */}}
+  {{- $_ := set $spec "containers" (list (dict
+    "name" "prometheus"
+    "securityContext" (dict "readOnlyRootFilesystem" false)
+  )) }}
+  {{- with .Values.global.imagePullSecrets }}
+  {{- $_ := set $spec "imagePullSecrets" (include "kube-prometheus-stack.imagePullSecrets" $ | fromYamlArray) }}
+  {{- end }}
+  {{- with $prometheusSpec.scrapeInterval }}
+  {{- $_ := set $spec "scrapeInterval" . }}
+  {{- end }}
+  {{- range $key := list "nodeSelector" "tolerations" "priorityClassName" "resources" "securityContext" }}
+  {{- with index $agent $key }}
+  {{- $_ := set $spec $key . }}
+  {{- end }}
+  {{- end }}
+  {{- tpl (toYaml (mergeOverwrite $spec (deepCopy $agent.additionalConfig))) . | nindent 2 }}
+{{- end }}

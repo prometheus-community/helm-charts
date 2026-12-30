@@ -4078,6 +4078,52 @@ prometheus:
       type: Bearer
       credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
 
+  # -- EXPERIMENTAL: Scrape kube-etcd, kube-scheduler, kube-controller-manager and kube-proxy on 127.0.0.1 of each node
+  # with a Prometheus Agent DaemonSet that remote-writes to this chart's Prometheus, instead of through a Service.
+  # For clusters such as kubeadm, where these components only serve metrics on 127.0.0.1.
+  # The agent replaces the Service and ServiceMonitor of these components and keeps using their settings: enabled,
+  # service.selector, service.targetPort, and interval, https, scheme, tlsConfig, scrape limits, relabelings and
+  # metricRelabelings of serviceMonitor. Components with `endpoints` keep their ServiceMonitor.
+  # It turns on the PrometheusAgentDaemonSet feature gate of the operator, which is alpha and off by default there.
+  # Be aware that this is an early experiment, kube-prometheus-stack does not guarantee this works and is subject to change.
+  # Being EXPERIMENTAL this can/will change in the future without notice, do not use unless you want to take that risk
+  # [[ref]](https://prometheus-operator.dev/docs/proposals/accepted/agent-daemonset/)
+  controlPlaneAgent:
+    enabled: false
+
+    ## Where the agent sends its samples. By default it writes to every replica of this chart's Prometheus (the first
+    ## shard) and turns on its remote write receiver, which has no authentication of its own. Set this when Prometheus
+    ## serves TLS or requires authentication (`prometheusSpec.web`).
+    ## ref: https://prometheus-operator.dev/docs/api-reference/api/#monitoring.coreos.com/v1.RemoteWriteSpec
+    ##
+    remoteWrite: []
+
+    ## kube-proxy runs on every node, so the agent does too. The agent uses the host network and needs the ports
+    ## 9090 and 8080 to be free on 127.0.0.1 of these nodes.
+    ##
+    nodeSelector:
+      kubernetes.io/os: linux
+    tolerations:
+      - operator: Exists
+
+    priorityClassName: ""
+    resources: {}
+
+    ## 65532 is the user of the default (distroless) Prometheus image and owns its data directory.
+    ## Images without the distroless suffix use 65534.
+    ##
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+
+    ## Additional configuration for the PrometheusAgent spec, merged over the generated one
+    ## ref: https://prometheus-operator.dev/docs/api-reference/api/#monitoring.coreos.com/v1alpha1.PrometheusAgentSpec
+    ##
+    additionalConfig: {}
+
   # Service for thanos service discovery on sidecar
   # Enable this can make Thanos Query can use
   # `--store=dnssrv+_grpc._tcp.${kube-prometheus-stack.fullname}-thanos-discovery.${namespace}.svc.cluster.local` to discovery
