@@ -51,11 +51,21 @@ helm upgrade [RELEASE_NAME] oci://ghcr.io/prometheus-community/charts/prometheus
 
 _See [`helm upgrade`](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
 
+#### To 0.3.0
+
+The chart now runs version 1.0.0 of the exporter, which always prefixes the metrics with `vicare_`. The
+`config.metricPrefix` value is removed. With the default `config.metricPrefix=true`, nothing changes. If you set
+`config.metricPrefix=false`, update your queries, alerts and dashboards to the `vicare_` names, e.g.
+`heating_burners_active` becomes `vicare_heating_burners_active`.
+
+If you keep the token file on a volume with `VICARE_TOKEN_FILE`, the exporter can't read the token of the previous
+version: it logs in once and replaces the file.
+
 #### To 0.2.0
 
 The chart now sets `VICARE_METRIC_PREFIX=true`, so all metrics start with `vicare_`, e.g. `heating_burners_active`
 becomes `vicare_heating_burners_active`. Update your queries, alerts and dashboards, or set
-`config.metricPrefix=false` to keep the old names. `vicare_up` and `vicare_device_up` don't change.
+`config.metricPrefix=false` to keep the old names (removed in 0.3.0). `vicare_up` and `vicare_device_up` don't change.
 
 ## Configuration
 
@@ -111,7 +121,6 @@ how to find the IDs. Other exporter settings can be passed with `extraEnv`.
 
 The exporter comes with an
 [example Grafana dashboard](https://github.com/monotek/vicare-exporter/blob/main/dashboards/vicare.json) for rooms,
-thermostats, boiler and energy. It expects the `vicare_` prefix the chart sets by default; with
-`config.metricPrefix=false`, clear the dashboard's **Metric prefix** variable. The
-[dashboard documentation](https://github.com/monotek/vicare-exporter/blob/main/docs/grafana.md) explains its panels and
-how to import it, e.g. with the Grafana sidecar of kube-prometheus-stack.
+thermostats, boiler and energy. The
+[dashboard documentation](https://github.com/monotek/vicare-exporter/blob/main/docs/grafana.md) explains its panels
+and how to import it, e.g. with the Grafana sidecar of kube-prometheus-stack.
