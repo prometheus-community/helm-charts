@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test ServiceMonitor tlsConfig
+templates:
+  - servicemonitor.yaml
+set:
+  serviceMonitor:
+    enabled: true
+    scheme: https
+    tlsConfig:
+      insecureSkipVerify: true
+tests:
+  - it: should set tlsConfig on the endpoint of a single target
+    asserts:
+      - equal:
+          path: spec.endpoints[0].tlsConfig
+          value:
+            insecureSkipVerify: true
+
+  - it: should set tlsConfig on the endpoint of every target with multiTarget
+    set:
+      serviceMonitor.multiTarget:
+        enabled: true
+        targets:
+          - uri: mongodb://mongodb-0:27017/admin
+            name: mongodb-0
+          - uri: mongodb://mongodb-1:27017/admin
+            name: mongodb-1
+    asserts:
+      - lengthEqual:
+          path: spec.endpoints
+          count: 2
+      - equal:
+          path: spec.endpoints[0].tlsConfig
+          value:
+            insecureSkipVerify: true
+      - notExists:
+          path: spec.endpoints[0].insecureSkipVerify
+      - equal:
+          path: spec.endpoints[1].tlsConfig
+          value:
+            insecureSkipVerify: true

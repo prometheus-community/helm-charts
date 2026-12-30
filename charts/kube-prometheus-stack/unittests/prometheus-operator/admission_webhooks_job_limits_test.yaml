@@ -1,0 +1,42 @@
+suite: admission webhook Job limits
+templates:
+  - prometheus-operator/admission-webhooks/job-patch/job-createSecret.yaml
+  - prometheus-operator/admission-webhooks/job-patch/job-patchWebhook.yaml
+tests:
+  - it: uses Kubernetes defaults when Job limits are omitted
+    asserts:
+      - notExists:
+          path: spec.activeDeadlineSeconds
+      - notExists:
+          path: spec.backoffLimit
+  - it: omits explicitly null Job limits from both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: null
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: null
+    asserts:
+      - notExists:
+          path: spec.activeDeadlineSeconds
+      - notExists:
+          path: spec.backoffLimit
+  - it: preserves a zero backoff limit in both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: 300
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: 0
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 300
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+  - it: applies positive limits to both Jobs
+    set:
+      prometheusOperator.admissionWebhooks.patch.activeDeadlineSeconds: 600
+      prometheusOperator.admissionWebhooks.patch.backoffLimit: 2
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 600
+      - equal:
+          path: spec.backoffLimit
+          value: 2

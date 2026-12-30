@@ -1,0 +1,15 @@
+suite: test prometheusrule
+templates:
+  - templates/prometheusrule.yaml
+tests:
+  - it: should not render by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: should use the connections metric of the exporter
+    set:
+      prometheus.rules.enabled: true
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[?(@.alert == 'RabbitmqTooManyConnections')].expr
+          value: rabbitmq_connections{service="RELEASE-NAME-prometheus-rabbitmq-exporter"} > 1000

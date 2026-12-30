@@ -126,7 +126,7 @@ prometheus:
         backendRequest: 60s
 ```
 
-The same settings are available under `alertmanager.route`, `thanosRuler.route`, and the `routePerReplica` settings for Prometheus and Alertmanager.
+The same settings are available under `alertmanager.route`, `thanosRuler.route`, `prometheus.thanosRoute`, and the `routePerReplica` settings for Prometheus and Alertmanager.
 
 Timeouts are only rendered for `kind: HTTPRoute`. They do not apply to generated HTTPS redirect rules or propagate to `additionalRules`; configure timeouts directly on additional rules when needed. Leaving `timeouts` empty preserves the Gateway controller's defaults.
 

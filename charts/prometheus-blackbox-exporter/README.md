@@ -48,6 +48,12 @@ helm upgrade [RELEASE_NAME] [CHART] --install
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
 
+#### To 13.0.0
+
+Every entry under `route` now gets its own name. The route `main` keeps the name of the release. Any other route gets its key appended, for example `<fullname>-redirect`. Before, all of them had the same name, so only one could exist.
+
+If you use a route with another key than `main`, it is created again under the new name on upgrade. Update everything that refers to it by name, such as the `targetRefs` of a policy.
+
 #### To 12.0.0
 
 The default values now meet the [restricted Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted):

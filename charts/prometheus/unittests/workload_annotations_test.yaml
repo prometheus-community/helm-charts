@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test annotations of the server workload
+templates:
+  - deploy.yaml
+tests:
+  - it: should not set annotations on the StatefulSet by default
+    set:
+      server.statefulSet.enabled: true
+    asserts:
+      - isKind:
+          of: StatefulSet
+      - notExists:
+          path: metadata.annotations
+
+  - it: should set statefulSet.annotations on the StatefulSet
+    set:
+      server.statefulSet.enabled: true
+      server.statefulSet.annotations:
+        example.com/owner: monitoring
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: monitoring
+
+  - it: should keep deploymentAnnotations on the StatefulSet and let statefulSet.annotations win
+    set:
+      server.deploymentAnnotations:
+        example.com/owner: platform
+        example.com/tier: backend
+      server.statefulSet.enabled: true
+      server.statefulSet.annotations:
+        example.com/owner: monitoring
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: monitoring
+            example.com/tier: backend
+
+  - it: should set daemonSet.annotations on the DaemonSet
+    set:
+      server.deploymentAnnotations:
+        example.com/tier: backend
+      server.daemonSet.enabled: true
+      server.daemonSet.annotations:
+        example.com/owner: monitoring
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: monitoring
+
+  - it: should only use deploymentAnnotations on the Deployment
+    set:
+      server.deploymentAnnotations:
+        example.com/tier: backend
+      server.statefulSet.annotations:
+        example.com/owner: monitoring
+      server.daemonSet.annotations:
+        example.com/owner: monitoring
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/tier: backend
