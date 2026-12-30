@@ -1,6 +1,15 @@
+# $schema: ./values.schema.json
+
 # Default values for kube-prometheus-stack.
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
+
+## Not used by this chart. Allows parent charts to use `<alias>.enabled` as the condition of their
+## kube-prometheus-stack dependency without failing the schema validation.
+## Must stay null, because a default would take precedence over the other conditions and tags of the parent chart.
+##
+# @schema type:[boolean, null]
+enabled:
 
 ## Provide a name in place of kube-prometheus-stack for `app:` labels
 ##
@@ -24,12 +33,15 @@ fullnameOverride: ""
 
 ## Labels to apply to all resources
 ##
+# @schema additionalProperties:{"type":["string","null"]}
 commonLabels: {}
 # scmhash: abc123
 # myLabel: aakkmd
 
 ## Install Prometheus Operator CRDs
 ##
+## Helm adds the `global` values to every dependency, so the schema has to allow them here
+# @schema patternProperties:{"^global$": {"type": ["object", "null"], "additionalProperties": true}}
 crds:
   enabled: true
   ## The CRD upgrade job mitigates the limitation of helm not being able to upgrade CRDs.
@@ -55,29 +67,35 @@ crds:
         sha: ""
         pullPolicy: IfNotPresent
 
+    # @schema additionalProperties:{"type":["string","integer","number","boolean","null"]}
     env: {}
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     resources: {}
 
     ## Additional volumes
     ##
+    # @schema item:object;itemAdditionalProperties:true
     extraVolumes: []
 
     ## Additional volume mounts
     ##
+    # @schema item:object;itemAdditionalProperties:true
     extraVolumeMounts: []
 
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
+    # @schema skipProperties:true;additionalProperties:true
     nodeSelector:
       kubernetes.io/os: linux
 
     ## Assign custom affinity rules to the upgrade-crd job
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     affinity: {}
     # nodeAffinity:
     #   requiredDuringSchedulingIgnoredDuringExecution:
@@ -92,6 +110,7 @@ crds:
     ## If specified, the pod's tolerations.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tolerations: []
     # - key: "key"
     #   operator: "Equal"
@@ -101,6 +120,7 @@ crds:
     ## If specified, the pod's topology spread constraints.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     topologySpreadConstraints: []
     # - maxSkew: 1
     #   topologyKey: topology.kubernetes.io/zone
@@ -111,18 +131,22 @@ crds:
 
     # ## Labels to add to the upgrade-crd job
     # ##
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Annotations to add to the upgrade-crd job
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
 
     ## Labels to add to the upgrade-crd pod
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     podLabels: {}
 
     ## Annotations to add to the upgrade-crd pod
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     podAnnotations: {}
 
     ## Service account for upgrade crd job to use.
@@ -131,7 +155,9 @@ crds:
     serviceAccount:
       create: true
       name: ""
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
       automountServiceAccountToken: true
 
@@ -142,6 +168,7 @@ crds:
     ## Container-specific security context configuration
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     containerSecurityContext:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
@@ -153,6 +180,7 @@ crds:
     ## This defaults to non root user with uid 1000 and gid 2000. *v1.PodSecurityContext  false
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     podSecurityContext:
       fsGroup: 65534
       runAsGroup: 65534
@@ -163,6 +191,7 @@ crds:
 
 ## Custom rules to override "for" and "severity" in defaultRules
 ##
+# @schema additionalProperties:{"type": ["object", "null"], "properties": {"for": {"type": ["string", "null"]}, "severity": {"type": ["string", "null"]}}, "additionalProperties": false}
 customRules: {}
   # AlertmanagerFailedReload:
   #   for: 3m
@@ -179,8 +208,12 @@ defaultRules:
     etcd: true
     configReloaders: true
     general: true
+    k8sContainerCpuLimits: false
+    k8sContainerCpuRequests: false
     k8sContainerCpuUsageSecondsTotal: true
     k8sContainerMemoryCache: true
+    k8sContainerMemoryLimits: false
+    k8sContainerMemoryRequests: false
     k8sContainerMemoryRss: true
     k8sContainerMemorySwap: true
     k8sContainerResource: true
@@ -222,86 +255,167 @@ defaultRules:
   keepFiringFor: ""
 
   ## Labels for default rules
+  # @schema additionalProperties:{"type":["string","null"]}
   labels: {}
   ## Annotations for default rules
+  # @schema additionalProperties:{"type":["string","null"]}
   annotations: {}
 
   ## Additional labels for PrometheusRule alerts
+  # @schema additionalProperties:{"type":["string","null"]}
   additionalRuleLabels: {}
 
   ## Additional annotations for specific PrometheusRule alerts by alert name
+  # @schema additionalProperties:{"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}
   additionalRuleAnnotations: {}
 
   ## Additional labels for specific PrometheusRule alert groups
   additionalRuleGroupLabels:
+    # @schema additionalProperties:{"type":["string","null"]}
     alertmanager: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     etcd: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     configReloaders: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     general: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    k8sContainerCpuLimits: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    k8sContainerCpuRequests: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerCpuUsageSecondsTotal: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerMemoryCache: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    k8sContainerMemoryLimits: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    k8sContainerMemoryRequests: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerMemoryRss: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerMemorySwap: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    k8sContainerMemoryWorkingSetBytes: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerResource: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sPodOwner: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverAvailability: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverBurnrate: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverHistogram: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverSlos: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeControllerManager: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubelet: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeProxy: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubePrometheusGeneral: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubePrometheusNodeRecording: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesApps: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesResources: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesStorage: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesSystem: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeSchedulerAlerting: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeSchedulerRecording: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeStateMetrics: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     network: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     node: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     nodeExporterAlerting: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     nodeExporterRecording: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     prometheus: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     prometheusOperator: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    windows: {}
 
   ## Additional annotations for specific PrometheusRule alert groups
   additionalRuleGroupAnnotations:
+    # @schema additionalProperties:{"type":["string","null"]}
     alertmanager: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     etcd: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     configReloaders: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     general: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerCpuUsageSecondsTotal: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerMemoryCache: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerMemoryRss: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerMemorySwap: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sContainerResource: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     k8sPodOwner: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverAvailability: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverBurnrate: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverHistogram: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeApiserverSlos: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeControllerManager: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubelet: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeProxy: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubePrometheusGeneral: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubePrometheusNodeRecording: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesApps: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesResources: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesStorage: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubernetesSystem: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeSchedulerAlerting: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeSchedulerRecording: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     kubeStateMetrics: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     network: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     node: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     nodeExporterAlerting: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     nodeExporterRecording: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     prometheus: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     prometheusOperator: {}
 
+  # @schema item:string
   additionalAggregationLabels: []
 
   ## Prefix for runbook URLs. Use this to override the first part of the runbookURLs that is common to all rules.
@@ -321,13 +435,15 @@ defaultRules:
     diskDeviceSelector: 'device=~"(/dev/)?(mmcblk.p.+|nvme.+|rbd.+|sd.+|vd.+|xvd.+|dm-.+|md.+|dasd.+)"'
 
   ## Disabled PrometheusRule alerts
+  # @schema additionalProperties:{"type":["boolean","null"]}
   disabled: {}
   # KubeAPIDown: true
   # NodeRAIDDegraded: true
 
 ## Deprecated way to provide custom recording or alerting rules to be deployed into the cluster.
 ##
-# additionalPrometheusRules: []
+# @schema item:object;itemProperties:{"name": {"type": "string"}, "additionalLabels": {"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}, "groups": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}};deprecated:true
+additionalPrometheusRules: []
 #  - name: my-rule-file
 #    groups:
 #      - name: my_group
@@ -337,6 +453,7 @@ defaultRules:
 
 ## Provide custom recording or alerting rules to be deployed into the cluster.
 ##
+# @schema additionalProperties:{"type": ["object", "null"], "properties": {"additionalLabels": {"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}, "groups": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}}, "additionalProperties": false}
 additionalPrometheusRulesMap: {}
 #  rule-name:
 #    groups:
@@ -346,7 +463,9 @@ additionalPrometheusRulesMap: {}
 #        expr: 100 * my_record
 
 ##
+# @schema additionalProperties:true
 global:
+  # @schema additionalProperties:true
   rbac:
     create: true
 
@@ -373,6 +492,7 @@ windowsMonitoring:
 ## Configuration for prometheus-windows-exporter
 ## ref: https://github.com/prometheus-community/helm-charts/tree/main/charts/prometheus-windows-exporter
 ##
+# @schema skipProperties:true;additionalProperties:true
 prometheus-windows-exporter:
   ## Enable ServiceMonitor and set Kubernetes label to use as a job label
   ##
@@ -408,10 +528,12 @@ alertmanager:
 
   ## Annotations for Alertmanager
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   annotations: {}
 
   ## Additional labels for Alertmanager
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   additionalLabels: {}
 
   ## API that Prometheus will use to communicate with alertmanager. Possible values are v1, v2
@@ -420,6 +542,7 @@ alertmanager:
 
   ## @param alertmanager.enableFeatures Enable access to Alertmanager disabled features.
   ##
+  # @schema item:string
   enableFeatures: []
 
   ## Create dashboard configmap even if alertmanager deployment has been disabled
@@ -444,11 +567,13 @@ alertmanager:
       # -- Gateway namespace
       ##
       namespace: ""
+      # @schema additionalProperties:{"type":["string","null"]}
       # -- Gateway pod labels
       ##
       podLabels: {}
       # app.kubernetes.io/name: ingress-nginx
 
+    # @schema item:object;itemAdditionalProperties:true
     # -- Additional custom ingress rules
     ##
     additionalIngress: []
@@ -473,6 +598,7 @@ alertmanager:
       # -- Enable egress rules. When enabled, policyTypes will include Egress
       ##
       enabled: false
+      # @schema item:object;itemAdditionalProperties:true
       # -- Custom egress rules
       ##
       rules: []
@@ -505,14 +631,17 @@ alertmanager:
   serviceAccount:
     create: true
     name: ""
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
     automountServiceAccountToken: true
 
   ## Configure pod disruption budgets for Alertmanager
   ## ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget
   ##
+  # @schema patternProperties:{"^maxUnavailable$": {"type": ["string", "integer", "null"]}}
   podDisruptionBudget:
     enabled: false
+    # @schema type:[string, integer, null]
     minAvailable: 1
     # maxUnavailable: ""
     unhealthyPodEvictionPolicy: AlwaysAllow
@@ -526,23 +655,28 @@ alertmanager:
     # Recommender responsible for generating recommendation for the object.
     # List should be empty (then the default recommender will generate the recommendation)
     # or contain exactly one recommender.
-    # recommenders:
+    # @schema item:object;itemAdditionalProperties:true
+    recommenders: []
     # - name: custom-recommender-performance
 
     # List of resources that the vertical pod autoscaler can control. Defaults to cpu and memory
+    # @schema item:string
     controlledResources: []
     # Specifies which resource values should be controlled: RequestsOnly or RequestsAndLimits.
-    # controlledValues: RequestsAndLimits
+    controlledValues: ""
 
     # Define the max allowed resources for the pod
+    # @schema skipProperties:true;additionalProperties:true
     maxAllowed: {}
     # cpu: 200m
     # memory: 100Mi
     # Define the min allowed resources for the pod
+    # @schema skipProperties:true;additionalProperties:true
     minAllowed: {}
     # cpu: 200m
     # memory: 100Mi
 
+    # @schema skipProperties:true;additionalProperties:true
     updatePolicy:
       # Specifies whether recommended updates are applied when a Pod is started and whether recommended updates
       # are applied during the life of a Pod. Possible values are "Off", "Initial", "Recreate", and "InPlaceOrRecreate".
@@ -552,6 +686,7 @@ alertmanager:
   ## ref: https://prometheus.io/docs/alerting/configuration/#configuration-file
   ##      https://prometheus.io/webtools/alerting/routing-tree-editor/
   ##
+  # @schema skipProperties:true;additionalProperties:true;type:[object, string, null]
   config:
     global:
       resolve_timeout: 5m
@@ -618,6 +753,7 @@ alertmanager:
   ## ref: https://prometheus.io/docs/alerting/notifications/
   ##      https://prometheus.io/docs/alerting/notification_examples/
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   templateFiles: {}
   #
   ## An example template:
@@ -643,38 +779,52 @@ alertmanager:
 
     ingressClassName: ""
 
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
 
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Override ingress to a different defined port on the service
     # servicePort: 8081
+    # @schema type:[string, integer, null]
+    servicePort: null
     ## Override ingress to a different service then the default, this is useful if you need to
     ## point to a specific instance of the alertmanager (eg kube-prometheus-stack-alertmanager-0)
     # serviceName: kube-prometheus-stack-alertmanager-0
+    serviceName: ""
 
     ## Hosts must be provided if Ingress is enabled.
     ##
+    # @schema item:string
     hosts: []
       # - alertmanager.domain.com
 
     ## Paths to use for ingress rules - one path should match the alertmanagerSpec.routePrefix
     ##
+    # @schema item:string
     paths: []
     # - /
 
     ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
     ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
-    # pathType: ImplementationSpecific
+    pathType: ImplementationSpecific
+
+    ## Extra paths to prepend to every host configuration, e.g. for an ingress controller specific action annotation
+    ##
+    # @schema item:object;itemAdditionalProperties:true
+    extraPaths: []
 
     ## TLS configuration for Alertmanager Ingress
     ## Secret must be manually created in the namespace
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tls: []
     # - secretName: alertmanager-general-tls
     #   hosts:
     #   - alertmanager.example.com
 
+  # @schema mergeProperties:true
   # -- BETA: Configure the gateway routes for the chart here.
   # More routes can be added by adding a dictionary key like the 'main' route.
   # Be aware that this is an early beta of this feature,
@@ -692,11 +842,15 @@ alertmanager:
       # Valid options are GRPCRoute, HTTPRoute, TCPRoute, TLSRoute, UDPRoute
       kind: HTTPRoute
 
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
+      # @schema item:string
       hostnames: []
       # - my-filter.example.com
+      # @schema item:object;itemAdditionalProperties:true
       parentRefs: []
       # - name: acme-gw
 
@@ -705,21 +859,25 @@ alertmanager:
       ## matches, filters and additionalRules will be ignored if this is set to true. Be are
       httpsRedirect: false
 
+      # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
       matches:
         - path:
             type: PathPrefix
             value: /
 
       ## Filters define the filters that are applied to requests that match this rule.
+      # @schema item:object;itemAdditionalProperties:true
       filters: []
 
       ## Timeouts for the generated HTTPRoute backend rule.
       ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      # @schema skipProperties:true;additionalProperties:true
       timeouts: {}
       # request: 120s
       # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
+      # @schema skipProperties:true;additionalProperties:true
       sessionPersistence: {}
       # sessionName: route
       # type: Cookie
@@ -728,11 +886,13 @@ alertmanager:
       #   lifetimeType: Permanent
 
       ## Additional custom rules that can be added to the route
+      # @schema item:object;itemAdditionalProperties:true
       additionalRules: []
 
   ## Configuration for Alertmanager secret
   ##
   secret:
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
 
   ## Configuration for creating an Ingress that will map to each Alertmanager replica service
@@ -743,7 +903,9 @@ alertmanager:
 
     ingressClassName: ""
 
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Final form of the hostname for each per replica ingress is
@@ -757,12 +919,13 @@ alertmanager:
 
     ## Paths to use for ingress rules
     ##
+    # @schema item:string
     paths: []
     # - /
 
     ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
     ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
-    # pathType: ImplementationSpecific
+    pathType: ImplementationSpecific
 
     ## Secret name containing the TLS certificate for alertmanager per replica ingress
     ## Secret must be manually created in the namespace
@@ -780,6 +943,7 @@ alertmanager:
   ## Configuration for creating a Gateway API route that will map to each Alertmanager replica service
   ## alertmanager.servicePerReplica must be enabled
   ##
+  # @schema mergeProperties:true
   routePerReplica:
     main:
       # -- Enables or disables the routePerReplica
@@ -791,7 +955,9 @@ alertmanager:
       # Valid options are GRPCRoute, HTTPRoute, TCPRoute, TLSRoute, UDPRoute
       kind: HTTPRoute
 
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
       ## Final form of the hostname for each per replica route is
@@ -802,6 +968,7 @@ alertmanager:
       ## Domain that will be used for the per replica route
       hostDomain: ""
 
+      # @schema item:object;itemAdditionalProperties:true
       parentRefs: []
       # - name: acme-gw
 
@@ -811,8 +978,10 @@ alertmanager:
       httpsRedirect: false
 
       ## Filters define the filters that are applied to requests that match this rule.
+      # @schema item:object;itemAdditionalProperties:true
       filters: []
 
+      # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
       matches:
         - path:
             type: PathPrefix
@@ -820,11 +989,13 @@ alertmanager:
 
       ## Timeouts for the generated HTTPRoute backend rule.
       ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      # @schema skipProperties:true;additionalProperties:true
       timeouts: {}
       # request: 120s
       # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
+      # @schema skipProperties:true;additionalProperties:true
       sessionPersistence: {}
       # sessionName: route
       # type: Cookie
@@ -833,13 +1004,16 @@ alertmanager:
       #   lifetimeType: Permanent
 
       ## Additional custom rules that can be added to the route
+      # @schema item:object;itemAdditionalProperties:true
       additionalRules: []
 
   ## Configuration for Alertmanager service
   ##
   service:
     enabled: true
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
     clusterIP: ""
     ipDualStack:
@@ -849,16 +1023,21 @@ alertmanager:
 
     ## Port for Alertmanager Service to listen on
     ##
+    # @schema type:[string, integer, null]
     port: 9093
     ## Port for Alertmanager cluster communication
     ##
     # clusterPort: 9094
+    # @schema type:[string, integer, null]
+    clusterPort: null
     ## To be used with a proxy extraContainer port
     ##
+    # @schema type:[string, integer, null]
     targetPort: 9093
     ## Port to expose on each node
     ## Only used if service.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30903
     ## List of IP addresses at which the Prometheus server service is available
     ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
@@ -866,6 +1045,7 @@ alertmanager:
 
     ## Additional ports to open for Alertmanager service
     ##
+    # @schema item:object;itemAdditionalProperties:true
     additionalPorts: []
     # - name: oauth-proxy
     #   port: 8081
@@ -874,8 +1054,10 @@ alertmanager:
     #   port: 8082
     #   targetPort: 8082
 
+    # @schema item:string
     externalIPs: []
     loadBalancerIP: ""
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -890,6 +1072,7 @@ alertmanager:
     ## If you want to modify the ClientIP sessionAffinity timeout
     ## The value must be >0 && <=86400(for 1 day) if ServiceAffinity == "ClientIP"
     ##
+    # @schema skipProperties:true;additionalProperties:true
     sessionAffinityConfig:
       clientIP:
         timeoutSeconds: 10800
@@ -908,22 +1091,31 @@ alertmanager:
   ##
   servicePerReplica:
     enabled: false
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+
+    ## ClusterIP to assign
+    ##
+    clusterIP: ""
 
     ## Port for Alertmanager Service per replica to listen on
     ##
+    # @schema type:[string, integer, null]
     port: 9093
 
     ## To be used with a proxy extraContainer port
+    # @schema type:[string, integer, null]
     targetPort: 9093
 
     ## Port to expose on each node
     ## Only used if servicePerReplica.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30904
 
     ## Loadbalancer source IP ranges
     ## Only used if servicePerReplica.type is "LoadBalancer"
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -947,6 +1139,7 @@ alertmanager:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
 
     ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
@@ -978,6 +1171,7 @@ alertmanager:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -993,13 +1187,16 @@ alertmanager:
 
     ## tlsConfig: TLS configuration to use when scraping the endpoint. For example if using istio mTLS.
     ## Of type: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#tlsconfig
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig: {}
 
+    # @schema type:[string, null]
     bearerTokenFile:
 
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -1008,6 +1205,7 @@ alertmanager:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -1018,6 +1216,7 @@ alertmanager:
 
     ## Additional Endpoints
     ##
+    # @schema item:object;itemProperties:{"port": {"type": ["string", "integer"]}, "path": {"type": "string"}, "interval": {"type": ["string", "null"]}, "proxyUrl": {"type": ["string", "null"]}, "scheme": {"type": ["string", "null"]}, "bearerTokenFile": {"type": ["string", "null"]}, "tlsConfig": {"type": ["object", "null"], "additionalProperties": true}, "metricRelabelings": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}, "relabelings": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}}
     additionalEndpoints: []
     # - port: oauth-metrics
     #   path: /metrics
@@ -1032,6 +1231,7 @@ alertmanager:
     ## on scaling down and deleting statefulset, respectively.
     ## Requires Kubernetes version 1.27.0+.
     ## Ref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#persistentvolumeclaim-retention
+    # @schema skipProperties:true;additionalProperties:true
     persistentVolumeClaimRetentionPolicy: {}
     #  whenDeleted: Retain
     #  whenScaled: Retain
@@ -1039,9 +1239,11 @@ alertmanager:
     ## Standard object's metadata. More info: https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#metadata
     ## Metadata Labels and Annotations gets propagated to the Alertmanager pods.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     podMetadata: {}
 
     ##
+    # @schema type:[string, null]
     serviceName:
 
     ## Image of Alertmanager
@@ -1053,6 +1255,10 @@ alertmanager:
       sha: ""
       pullPolicy: IfNotPresent
 
+    ## Version of Alertmanager to be deployed. Defaults to the image tag.
+    ##
+    version: ""
+
     ## If true then the user will be responsible to provide a secret with alertmanager configuration
     ## So when true the config part will be ignored (including templateFiles) and the one in the secret will be used
     ##
@@ -1061,6 +1267,7 @@ alertmanager:
     ## Secrets is a list of Secrets in the same namespace as the Alertmanager object, which shall be mounted into the
     ## Alertmanager Pods. The Secrets are mounted into /etc/alertmanager/secrets/.
     ##
+    # @schema item:string
     secrets: []
 
     ## Whether to mount a service account token into the Alertmanager Pods.
@@ -1072,19 +1279,22 @@ alertmanager:
     ## ConfigMaps is a list of ConfigMaps in the same namespace as the Alertmanager object, which shall be mounted into the Alertmanager Pods.
     ## The ConfigMaps are mounted into /etc/alertmanager/configmaps/.
     ##
+    # @schema item:string
     configMaps: []
 
     ## ConfigSecret is the name of a Kubernetes Secret in the same namespace as the Alertmanager object, which contains configuration for
     ## this Alertmanager instance. Defaults to 'alertmanager-' The secret is mounted into /etc/alertmanager/config.
     ##
-    # configSecret:
+    configSecret: ""
 
     ## WebTLSConfig defines the TLS parameters for HTTPS
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#alertmanagerwebspec
+    # @schema skipProperties:true;additionalProperties:true
     web: {}
 
     ## AlertmanagerConfigs to be selected to merge and configure Alertmanager with.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     alertmanagerConfigSelector: {}
     ## Example which selects all alertmanagerConfig resources
     ## with label "alertconfig" with values any of "example-config" or "example-config-2"
@@ -1103,6 +1313,7 @@ alertmanager:
 
     ## Namespaces to be selected for AlertmanagerConfig discovery. If nil, only check own namespace.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     alertmanagerConfigNamespaceSelector: {}
     ## Example which selects all namespaces
     ## with label "alertmanagerconfig" with values any of "example-namespace" or "example-namespace-2"
@@ -1121,6 +1332,7 @@ alertmanager:
 
     ## AlermanagerConfig to be used as top level configuration
     ##
+    # @schema skipProperties:true;additionalProperties:true
     alertmanagerConfiguration: {}
     ## Example with select a global alertmanagerconfig
     # alertmanagerConfiguration:
@@ -1136,12 +1348,14 @@ alertmanager:
 
     ## Defines the strategy used by AlertmanagerConfig objects to match alerts. eg:
     ##
+    # @schema skipProperties:true;additionalProperties:true
     alertmanagerConfigMatcherStrategy: {}
     ## Example with use OnNamespace strategy
     # alertmanagerConfigMatcherStrategy:
     #   type: OnNamespace
 
     ## Additional command line arguments to pass to Alertmanager (in addition to those generated by the chart)
+    # @schema item:object;itemAdditionalProperties:true
     additionalArgs: []
 
     ## Define Log Format
@@ -1164,6 +1378,7 @@ alertmanager:
     ## Storage is the definition of how storage will be used by the Alertmanager instances.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/storage.md
     ##
+    # @schema skipProperties:true;additionalProperties:true
     storage: {}
     # volumeClaimTemplate:
     #   spec:
@@ -1177,6 +1392,7 @@ alertmanager:
 
     ## The external URL the Alertmanager instances will be available under. This is necessary to generate correct URLs. This is necessary if Alertmanager is not served from root of a DNS name. string  false
     ##
+    # @schema type:[string, null]
     externalUrl:
 
     ## The route prefix Alertmanager registers HTTP handlers for. This is useful, if using ExternalURL and a proxy is rewriting HTTP routes of a request, and the actual ExternalURL is still true,
@@ -1189,6 +1405,7 @@ alertmanager:
 
     ## tlsConfig: TLS configuration to use when connect to the endpoint. For example if using istio mTLS.
     ## Of type: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#tlsconfig
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig: {}
 
     ## If set to true all actions on the underlying managed objects are not going to be performed, except for delete actions.
@@ -1198,12 +1415,14 @@ alertmanager:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
+    # @schema skipProperties:true;additionalProperties:true
     nodeSelector:
       kubernetes.io/os: linux
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     resources: {}
     # requests:
     #   memory: 400Mi
@@ -1223,6 +1442,7 @@ alertmanager:
     ## Assign custom affinity rules to the alertmanager instance
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     affinity: {}
     # nodeAffinity:
     #   requiredDuringSchedulingIgnoredDuringExecution:
@@ -1237,6 +1457,7 @@ alertmanager:
     ## If specified, the pod's tolerations.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tolerations: []
     # - key: "key"
     #   operator: "Equal"
@@ -1246,6 +1467,7 @@ alertmanager:
     ## If specified, the pod's topology spread constraints.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     topologySpreadConstraints: []
     # - maxSkew: 1
     #   topologyKey: topology.kubernetes.io/zone
@@ -1258,6 +1480,7 @@ alertmanager:
     ## This defaults to non root user with uid 1000 and gid 2000. *v1.PodSecurityContext  false
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     securityContext:
       runAsGroup: 2000
       runAsNonRoot: true
@@ -1268,10 +1491,12 @@ alertmanager:
 
     ## Use the host's user namespace for Alertmanager pods.
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/user-namespaces/
+    # @schema type:[boolean, null]
     hostUsers: ~
 
     ## DNS configuration for Alertmanager.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.PodDNSConfig
+    # @schema skipProperties:true;additionalProperties:true
     dnsConfig: {}
 
     ## DNS policy for Alertmanager.
@@ -1279,6 +1504,7 @@ alertmanager:
     dnsPolicy: ""
 
     ## Enable hostNetwork for Alertmanager.
+    # @schema type:[boolean, null]
     hostNetwork: ~
 
     ## ListenLocal makes the Alertmanager server listen on loopback, so that it does not bind against the Pod IP.
@@ -1288,6 +1514,7 @@ alertmanager:
 
     ## Containers allows injecting additional containers. This is meant to allow adding an authentication proxy to an Alertmanager pod.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     containers: []
     # containers:
     # - name: oauth-proxy
@@ -1307,13 +1534,16 @@ alertmanager:
     #   resources: {}
 
     # Additional volumes on the output StatefulSet definition.
+    # @schema item:object;itemAdditionalProperties:true
     volumes: []
 
     # Additional VolumeMounts on the output StatefulSet definition.
+    # @schema item:object;itemAdditionalProperties:true
     volumeMounts: []
 
     ## InitContainers allows injecting additional initContainers. This is meant to allow doing some changes
     ## (permissions, dir tree) on mounted volumes before starting prometheus
+    # @schema item:object;itemAdditionalProperties:true
     initContainers: []
 
     ## Priority class assigned to the Pods
@@ -1322,6 +1552,7 @@ alertmanager:
 
     ## AdditionalPeers allows injecting a set of additional Alertmanagers to peer with to form a highly available cluster.
     ##
+    # @schema item:string
     additionalPeers: []
 
     ## PortName to use for Alert Manager.
@@ -1330,6 +1561,7 @@ alertmanager:
 
     ## ClusterAdvertiseAddress is the explicit address to advertise in cluster. Needs to be provided for non RFC1918 [1] (public) addresses. [1] RFC1918: https://tools.ietf.org/html/rfc1918
     ##
+    # @schema type:[boolean, string, null]
     clusterAdvertiseAddress: false
 
     ## clusterGossipInterval determines interval between gossip attempts.
@@ -1359,6 +1591,7 @@ alertmanager:
     ## Automatic GOMEMLIMIT configuration (--auto-gomemlimit flags). Requires Alertmanager >= v0.35.0.
     ## ratio must be greater than 0 and less than or equal to 1.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.AutoGomemlimitSpec
+    # @schema skipProperties:true;additionalProperties:true
     autoGomemlimit: {}
     #   enabled: true
     #   ratio: "0.9"
@@ -1374,6 +1607,7 @@ alertmanager:
 
     ## Update strategy for the StatefulSet.
     ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies
+    # @schema skipProperties:true;additionalProperties:true
     updateStrategy: {}
     # type: RollingUpdate
     # rollingUpdate:
@@ -1381,10 +1615,12 @@ alertmanager:
 
     ## Duration in seconds the pod needs to terminate gracefully.
     ## ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
+    # @schema type:[integer, null]
     terminationGracePeriodSeconds: ~
 
     ## EnableServiceLinks indicates whether information about services should be injected into the
     ## pod's environment variables. Uses the operator/Kubernetes default when left unset (~).
+    # @schema type:[boolean, null]
     enableServiceLinks: ~
 
     ## Set the scheduler name to use for the Alertmanager pods.
@@ -1392,6 +1628,7 @@ alertmanager:
 
     ## Pods' hostAliases configuration
     ## ref: https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+    # @schema item:object;itemAdditionalProperties:true
     hostAliases: []
     #  - ip: 10.10.0.100
     #    hostnames:
@@ -1399,6 +1636,7 @@ alertmanager:
 
     ## Limits defines the Alertmanager limits command line flags. Requires Alertmanager >= v0.28.0.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.AlertmanagerLimitsSpec
+    # @schema skipProperties:true;additionalProperties:true
     limits: {}
       # maxSilences: 1000
       # maxPerSilenceBytes: 1MB
@@ -1406,9 +1644,11 @@ alertmanager:
     ## ClusterTLS defines the mutual TLS configuration for the Alertmanager cluster's gossip protocol.
     ## Requires Alertmanager >= v0.24.0.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.ClusterTLSConfig
+    # @schema skipProperties:true;additionalProperties:true
     clusterTLS: {}
 
     ## Additional configuration which is not covered by the properties above. (passed through tpl)
+    # @schema skipProperties:true;additionalProperties:true
     additionalConfig: {}
 
     ## Additional configuration which is not covered by the properties above.
@@ -1420,8 +1660,10 @@ alertmanager:
   ## (use it for example to store hashed basic auth credentials)
   extraSecret:
     ## if not set, name will be auto generated
-    # name: ""
+    name: ""
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     data: {}
   #   auth: |
   #     foo:$apr1$OFG3Xybp$ckL0FHDAkoXYIlH9.cysT0
@@ -1429,6 +1671,7 @@ alertmanager:
 
 ## Using default values from https://github.com/grafana-community/helm-charts/blob/main/charts/grafana/values.yaml
 ##
+# @schema additionalProperties:true
 grafana:
   enabled: true
   namespaceOverride: ""
@@ -1486,10 +1729,12 @@ grafana:
 
     ## Annotations for GrafanaDashboard Cr
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
     ## Labels that should be matched kind: Grafana instance
     ## Example: { app: grafana, category: dashboard }
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     matchLabels: {}
 
     ## How frequently the operator should resync resources (in duration format)
@@ -1507,12 +1752,14 @@ grafana:
     ## This allows you to use subfolder hierarchy
     ## Only one of 'folder', 'folderUID' or 'folderRef' can be set
     ##
+    # @schema type:[string, null]
     folderUID: null
 
     ## Which GrafanaFolder reference contains all dashboards in Grafana
     ## This allows you to use subfolder hierarchy.
     ## Only one of 'folder', 'folderUID' or 'folderRef' can be set
     ##
+    # @schema type:[string, null]
     folderRef: null
 
   ## Timezone for the default dashboards
@@ -1533,17 +1780,20 @@ grafana:
   # adminPassword: strongpassword
 
   # Use an existing secret for the admin user.
+  # @schema skipProperties:true;additionalProperties:true
   admin:
     ## Name of the secret. Can be templated.
     existingSecret: ""
     userKey: admin-user
     passwordKey: admin-password
 
+  # @schema skipProperties:true;additionalProperties:true
   rbac:
     ## If true, Grafana PSPs will be created
     ##
     pspEnabled: false
 
+  # @schema skipProperties:true;additionalProperties:true
   ingress:
     ## If true, Grafana Ingress will be created
     ##
@@ -1594,16 +1844,21 @@ grafana:
   #   finalizers:
   #     - kubernetes.io/pvc-protection
 
+  # @schema skipProperties:true;additionalProperties:true
   serviceAccount:
     create: true
     autoMount: true
 
+  # @schema additionalProperties:true
   sidecar:
+    # @schema additionalProperties:true
     dashboards:
       enabled: true
       label: grafana_dashboard
+      # @schema type:[string, integer, null]
       labelValue: "1"
       # Allow discovery in all namespaces for dashboards
+      # @schema type:[string, array, null]
       searchNamespace: ALL
 
       # Support for new table panels, when enabled grafana auto migrates the old table panels to newer table panels
@@ -1611,6 +1866,7 @@ grafana:
 
       ## Annotations for Grafana dashboard configmaps
       ##
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
 
       ## Annotation the sidecar reads to decide in which Grafana folder a dashboard
@@ -1619,11 +1875,15 @@ grafana:
       ##
       # folderAnnotation: grafana_folder
 
+      # @schema additionalProperties:true
       multicluster:
+        # @schema additionalProperties:true
         global:
           enabled: false
+        # @schema additionalProperties:true
         etcd:
           enabled: false
+      # @schema additionalProperties:true
       provider:
         allowUiUpdates: false
 
@@ -1632,11 +1892,13 @@ grafana:
         ## Required when using `folderAnnotation` above.
         ##
         # foldersFromFilesStructure: true
+    # @schema additionalProperties:true
     datasources:
       enabled: true
       defaultDatasourceEnabled: true
       isDefaultDatasource: true
 
+      # @schema type:[string, integer, null]
       name: Prometheus
       uid: prometheus
 
@@ -1660,6 +1922,7 @@ grafana:
 
       ## Annotations for Grafana datasource configmaps
       ##
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
 
       ## Set method for HTTP to send query to datasource
@@ -1673,16 +1936,20 @@ grafana:
       createPrometheusReplicasDatasources: false
       prometheusServiceName: prometheus-operated
       label: grafana_datasource
+      # @schema type:[string, integer, null]
       labelValue: "1"
 
       ## Field with internal link pointing to existing data source in Grafana.
       ## Can be provisioned via additionalDataSources
+      # @schema additionalProperties:true
       exemplarTraceIdDestinations: {}
         # datasourceUid: Jaeger
         # traceIdLabelName: trace_id
         # urlDisplayLabel: View traces
+      # @schema additionalProperties:true
       alertmanager:
         enabled: true
+        # @schema type:[string, integer, null]
         name: Alertmanager
         uid: alertmanager
         handleGrafanaManagedAlerts: false
@@ -1726,11 +1993,13 @@ grafana:
 
   ## Passed to grafana subchart and used by servicemonitor below
   ##
+  # @schema skipProperties:true;additionalProperties:true
   service:
     portName: http-web
     ipFamilies: []
     ipFamilyPolicy: ""
 
+  # @schema skipProperties:true;additionalProperties:true
   serviceMonitor:
     # If true, a ServiceMonitor CRD is created for a prometheus operator
     # https://github.com/prometheus-operator/prometheus-operator
@@ -1776,6 +2045,7 @@ kubeApiServer:
   ## Prometheus Operator SafeTLSConfig type can be set here.
   ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
   ##
+  # @schema skipProperties:true;additionalProperties:true
   tlsConfig:
     serverName: kubernetes
     insecureSkipVerify: false
@@ -1794,6 +2064,7 @@ kubeApiServer:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -1829,6 +2100,7 @@ kubeApiServer:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -1836,6 +2108,7 @@ kubeApiServer:
     proxyUrl: ""
 
     jobLabel: component
+    # @schema skipProperties:true;additionalProperties:true
     selector:
       matchLabels:
         component: apiserver
@@ -1844,6 +2117,7 @@ kubeApiServer:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     metricRelabelings:
       # Drop excessively noisy apiserver buckets.
       - action: drop
@@ -1865,6 +2139,7 @@ kubeApiServer:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels:
     #     - __meta_kubernetes_namespace
@@ -1877,11 +2152,13 @@ kubeApiServer:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
   ## Override the job label used for the apiserver.
@@ -1906,12 +2183,17 @@ kubelet:
 
     ## Attach metadata to discovered targets. Requires Prometheus v2.45 for endpoints created by the operator.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     attachMetadata:
       node: false
 
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## Scrape timeout. If not set, the Prometheus default scrape timeout is used.
+    ##
+    scrapeTimeout: ""
 
     ## If true, Prometheus use (respect) labels provided by exporter.
     ##
@@ -1955,6 +2237,7 @@ kubelet:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -1971,6 +2254,7 @@ kubelet:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -1984,6 +2268,7 @@ kubelet:
     ## ref: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/#kubelet-serving-certs
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
     ##
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig:
       insecureSkipVerify: true
       ca:
@@ -2016,6 +2301,7 @@ kubelet:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     cAdvisorMetricRelabelings:
       # Drop less useful container CPU metrics.
       - sourceLabels: [__name__]
@@ -2068,6 +2354,7 @@ kubelet:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     probesMetricRelabelings: []
     # - sourceLabels: [__name__, image]
     #   separator: ;
@@ -2084,6 +2371,7 @@ kubelet:
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
     ## metrics_path is required to match upstream rules and charts
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     cAdvisorRelabelings:
       - action: replace
         sourceLabels: [__metrics_path__]
@@ -2098,6 +2386,7 @@ kubelet:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     probesRelabelings:
       - action: replace
         sourceLabels: [__metrics_path__]
@@ -2109,9 +2398,16 @@ kubelet:
     #   replacement: $1
     #   action: replace
 
+    ## MetricRelabelConfigs to apply to samples of /metrics/resource after scraping, but before ingestion.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
+    ##
+    # @schema item:object;itemAdditionalProperties:true
+    resourceMetricRelabelings: []
+
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     resourceRelabelings:
       - action: replace
         sourceLabels: [__metrics_path__]
@@ -2126,6 +2422,7 @@ kubelet:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     metricRelabelings:
       # Reduce bucket cardinality of kubelet storage operations.
       - action: drop
@@ -2146,6 +2443,7 @@ kubelet:
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
     ## metrics_path is required to match upstream rules and charts
+    # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
     relabelings:
       - action: replace
         sourceLabels: [__metrics_path__]
@@ -2159,11 +2457,13 @@ kubelet:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
 ## Component scraping the kube controller manager
@@ -2177,6 +2477,7 @@ kubeControllerManager:
 
   ## If your kube controller manager is not deployed as a pod, specify IPs it can be found on
   ##
+  # @schema item:string
   endpoints: []
   # - 10.141.4.22
   # - 10.141.4.23
@@ -2189,13 +2490,16 @@ kubeControllerManager:
     ## If null or unset, the value is determined dynamically based on target Kubernetes version due to change
     ## of default port in Kubernetes 1.22.
     ##
+    # @schema type:[string, integer, null]
     port: null
+    # @schema type:[string, integer, null]
     targetPort: null
     ipDualStack:
       enabled: false
       ipFamilies: ["IPv6", "IPv4"]
       ipFamilyPolicy: "PreferDualStack"
-    # selector:
+    # @schema additionalProperties:{"type":["string","null"]}
+    selector: {}
     #   component: kube-controller-manager
 
   serviceMonitor:
@@ -2233,6 +2537,7 @@ kubeControllerManager:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -2241,9 +2546,11 @@ kubeControllerManager:
 
     ## port: Name of the port the metrics will be scraped from
     ##
+    # @schema type:[string, integer, null]
     port: http-metrics
 
     jobLabel: jobLabel
+    # @schema skipProperties:true;additionalProperties:true
     selector: {}
     #  matchLabels:
     #    component: kube-controller-manager
@@ -2252,6 +2559,7 @@ kubeControllerManager:
     ## Requires proper certs (not self-signed) and delegated authentication/authorization checks.
     ## If null or unset, the value is determined dynamically based on target Kubernetes version.
     ##
+    # @schema type:[boolean, null]
     https: null
 
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
@@ -2259,6 +2567,7 @@ kubeControllerManager:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -2269,6 +2578,7 @@ kubeControllerManager:
     ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
     ##
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig:
       insecureSkipVerify: true
       ca:
@@ -2279,6 +2589,7 @@ kubeControllerManager:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2287,6 +2598,7 @@ kubeControllerManager:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -2297,11 +2609,13 @@ kubeControllerManager:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
 ## Component scraping coreDns. Use either this or kubeDns
@@ -2310,14 +2624,17 @@ coreDns:
   enabled: true
   service:
     enabled: true
+    # @schema type:[string, integer, null]
     port: 9153
+    # @schema type:[string, integer, null]
     targetPort: 9153
 
     ipDualStack:
       enabled: false
       ipFamilies: ["IPv6", "IPv4"]
       ipFamilyPolicy: "PreferDualStack"
-    # selector:
+    # @schema additionalProperties:{"type":["string","null"]}
+    selector: {}
     #   k8s-app: kube-dns
   serviceMonitor:
     enabled: true
@@ -2354,6 +2671,7 @@ coreDns:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -2362,9 +2680,11 @@ coreDns:
 
     ## port: Name of the port the metrics will be scraped from
     ##
+    # @schema type:[string, integer, null]
     port: http-metrics
 
     jobLabel: jobLabel
+    # @schema skipProperties:true;additionalProperties:true
     selector: {}
     #  matchLabels:
     #    k8s-app: kube-dns
@@ -2372,6 +2692,7 @@ coreDns:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2380,6 +2701,7 @@ coreDns:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -2390,11 +2712,13 @@ coreDns:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
@@ -2402,6 +2726,7 @@ coreDns:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -2414,16 +2739,21 @@ kubeDns:
   enabled: false
   service:
     dnsmasq:
+      # @schema type:[string, integer, null]
       port: 10054
+      # @schema type:[string, integer, null]
       targetPort: 10054
     skydns:
+      # @schema type:[string, integer, null]
       port: 10055
+      # @schema type:[string, integer, null]
       targetPort: 10055
     ipDualStack:
       enabled: false
       ipFamilies: ["IPv6", "IPv4"]
       ipFamilyPolicy: "PreferDualStack"
-    # selector:
+    # @schema additionalProperties:{"type":["string","null"]}
+    selector: {}
     #   k8s-app: kube-dns
   serviceMonitor:
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
@@ -2459,6 +2789,7 @@ kubeDns:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -2466,6 +2797,7 @@ kubeDns:
     proxyUrl: ""
 
     jobLabel: jobLabel
+    # @schema skipProperties:true;additionalProperties:true
     selector: {}
     #  matchLabels:
     #    k8s-app: kube-dns
@@ -2473,6 +2805,7 @@ kubeDns:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2481,6 +2814,7 @@ kubeDns:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -2492,6 +2826,7 @@ kubeDns:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     dnsmasqMetricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2500,6 +2835,7 @@ kubeDns:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     dnsmasqRelabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -2510,11 +2846,13 @@ kubeDns:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
@@ -2522,6 +2860,7 @@ kubeDns:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -2535,6 +2874,7 @@ kubeEtcd:
 
   ## If your etcd is not deployed as a pod, specify IPs it can be found on
   ##
+  # @schema item:string
   endpoints: []
   # - 10.141.4.22
   # - 10.141.4.23
@@ -2544,13 +2884,16 @@ kubeEtcd:
   ##
   service:
     enabled: true
+    # @schema type:[string, integer, null]
     port: 2381
+    # @schema type:[string, integer, null]
     targetPort: 2381
     ipDualStack:
       enabled: false
       ipFamilies: ["IPv6", "IPv4"]
       ipFamilyPolicy: "PreferDualStack"
-    # selector:
+    # @schema additionalProperties:{"type":["string","null"]}
+    selector: {}
     #   component: etcd
 
   ## Configure secure access to the etcd cluster by referencing a secret holding the client
@@ -2608,6 +2951,7 @@ kubeEtcd:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -2620,14 +2964,17 @@ kubeEtcd:
     ## etcd requires client certificates, see the commented example above.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
     ##
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig:
       insecureSkipVerify: false
 
     ## port: Name of the port the metrics will be scraped from
     ##
+    # @schema type:[string, integer, null]
     port: http-metrics
 
     jobLabel: jobLabel
+    # @schema skipProperties:true;additionalProperties:true
     selector: {}
     #  matchLabels:
     #    component: etcd
@@ -2635,6 +2982,7 @@ kubeEtcd:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2643,6 +2991,7 @@ kubeEtcd:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -2653,11 +3002,13 @@ kubeEtcd:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
@@ -2665,6 +3016,7 @@ kubeEtcd:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -2682,6 +3034,7 @@ kubeScheduler:
 
   ## If your kube scheduler is not deployed as a pod, specify IPs it can be found on
   ##
+  # @schema item:string
   endpoints: []
   # - 10.141.4.22
   # - 10.141.4.23
@@ -2694,13 +3047,16 @@ kubeScheduler:
     ## If null or unset, the value is determined dynamically based on target Kubernetes version due to change
     ## of default port in Kubernetes 1.23.
     ##
+    # @schema type:[string, integer, null]
     port: null
+    # @schema type:[string, integer, null]
     targetPort: null
     ipDualStack:
       enabled: false
       ipFamilies: ["IPv6", "IPv4"]
       ipFamilyPolicy: "PreferDualStack"
-    # selector:
+    # @schema additionalProperties:{"type":["string","null"]}
+    selector: {}
     #   component: kube-scheduler
 
   serviceMonitor:
@@ -2738,6 +3094,7 @@ kubeScheduler:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -2747,13 +3104,16 @@ kubeScheduler:
     ## Requires proper certs (not self-signed) and delegated authentication/authorization checks.
     ## If null or unset, the value is determined dynamically based on target Kubernetes version.
     ##
+    # @schema type:[boolean, null]
     https: null
 
     ## port: Name of the port the metrics will be scraped from
     ##
+    # @schema type:[string, integer, null]
     port: http-metrics
 
     jobLabel: jobLabel
+    # @schema skipProperties:true;additionalProperties:true
     selector: {}
     #  matchLabels:
     #    component: kube-scheduler
@@ -2763,6 +3123,7 @@ kubeScheduler:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -2773,6 +3134,7 @@ kubeScheduler:
     ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
     ##
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig:
       insecureSkipVerify: true
       ca:
@@ -2783,6 +3145,7 @@ kubeScheduler:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2791,6 +3154,7 @@ kubeScheduler:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -2801,11 +3165,13 @@ kubeScheduler:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
     resource:
@@ -2820,6 +3186,7 @@ kubeScheduler:
       ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
       ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
       ##
+      # @schema item:object;itemAdditionalProperties:true
       metricRelabelings: []
       # - action: keep
       #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2828,6 +3195,7 @@ kubeScheduler:
       ## RelabelConfigs to apply to samples before scraping
       ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
       ##
+      # @schema item:object;itemAdditionalProperties:true
       relabelings: []
       # - sourceLabels: [__meta_kubernetes_pod_node_name]
       #   separator: ;
@@ -2848,6 +3216,7 @@ kubeProxy:
 
   ## If your kube proxy is not deployed as a pod, specify IPs it can be found on
   ##
+  # @schema item:string
   endpoints: []
   # - 10.141.4.22
   # - 10.141.4.23
@@ -2855,13 +3224,16 @@ kubeProxy:
 
   service:
     enabled: true
+    # @schema type:[string, integer, null]
     port: 10249
+    # @schema type:[string, integer, null]
     targetPort: 10249
     ipDualStack:
       enabled: false
       ipFamilies: ["IPv6", "IPv4"]
       ipFamilyPolicy: "PreferDualStack"
-    # selector:
+    # @schema additionalProperties:{"type":["string","null"]}
+    selector: {}
     #   k8s-app: kube-proxy
 
   serviceMonitor:
@@ -2899,6 +3271,7 @@ kubeProxy:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -2907,9 +3280,11 @@ kubeProxy:
 
     ## port: Name of the port the metrics will be scraped from
     ##
+    # @schema type:[string, integer, null]
     port: http-metrics
 
     jobLabel: jobLabel
+    # @schema skipProperties:true;additionalProperties:true
     selector: {}
     #  matchLabels:
     #    k8s-app: kube-proxy
@@ -2923,6 +3298,7 @@ kubeProxy:
     ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
     ##
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig:
       ca:
         configMap:
@@ -2932,6 +3308,7 @@ kubeProxy:
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2940,6 +3317,7 @@ kubeProxy:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -2947,11 +3325,13 @@ kubeProxy:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
     #  foo: bar
 
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
+    # @schema item:string
     targetLabels: []
 
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
@@ -2959,6 +3339,7 @@ kubeProxy:
     ## authentication.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentials:
@@ -2972,6 +3353,7 @@ kubeStateMetrics:
 
 ## Configuration for kube-state-metrics subchart
 ##
+# @schema skipProperties:true;additionalProperties:true
 kube-state-metrics:
   ## set to true to add the release label so scraping of the servicemonitor with kube-prometheus-stack works out of the box
   releaseLabel: true
@@ -3015,6 +3397,7 @@ nodeExporter:
 
 ## Configuration for prometheus-node-exporter subchart
 ##
+# @schema skipProperties:true;additionalProperties:true
 prometheus-node-exporter:
   ## Enable scraping via kubernetes-service-endpoints
   ## Disabled by default as service monitor is enabled below
@@ -3131,6 +3514,7 @@ prometheusOperator:
 
   ## Strategy of the deployment
   ##
+  # @schema skipProperties:true;additionalProperties:true
   strategy: {}
 
   ## Prometheus-Operator v0.39.0 and later support TLS natively.
@@ -3151,10 +3535,12 @@ prometheusOperator:
     # Value must match version names from https://pkg.go.dev/crypto/tls#pkg-constants
     tlsMinVersion: VersionTLS13
     # The default webhook port is 10250 in order to work out-of-the-box in GKE private clusters and avoid adding firewall rules.
+    # @schema type:[string, integer, null]
     internalPort: 10250
 
   ## Liveness probe for the prometheusOperator deployment
   ##
+  # @schema skipProperties:true;additionalProperties:true
   livenessProbe:
     enabled: true
     failureThreshold: 3
@@ -3164,6 +3550,7 @@ prometheusOperator:
     timeoutSeconds: 1
   ## Readiness probe for the prometheusOperator deployment
   ##
+  # @schema skipProperties:true;additionalProperties:true
   readinessProbe:
     enabled: true
     failureThreshold: 3
@@ -3188,23 +3575,29 @@ prometheusOperator:
     ## On chart upgrades (or if the secret exists) the cert will not be re-generated. You can use this to provide your own
     ## certs ahead of time if you wish.
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
     #   argocd.argoproj.io/hook: PreSync
     #   argocd.argoproj.io/hook-delete-policy: HookSucceeded
 
+    # @schema skipProperties:true;additionalProperties:true
     namespaceSelector: {}
+    # @schema skipProperties:true;additionalProperties:true
     objectSelector: {}
     # Match conditions for admission webhooks.
     # Must be a list, for example:
     # - name: exclude-leases
     #   expression: '!(request.resource.group == "coordination.k8s.io" && request.resource.resource == "leases")'
+    # @schema item:object;itemAdditionalProperties:true
     matchConditions: []
 
     mutatingWebhookConfiguration:
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
       #   argocd.argoproj.io/hook: PreSync
 
     validatingWebhookConfiguration:
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
       #   argocd.argoproj.io/hook: PreSync
 
@@ -3217,11 +3610,14 @@ prometheusOperator:
 
       ## Strategy of the deployment
       ##
+      # @schema skipProperties:true;additionalProperties:true
       strategy: {}
 
       # Ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+      # @schema patternProperties:{"^maxUnavailable$": {"type": ["string", "integer", "null"]}}
       podDisruptionBudget:
         enabled: false
+        # @schema type:[string, integer, null]
         minAvailable: 1
         # maxUnavailable: ""
         unhealthyPodEvictionPolicy: AlwaysAllow
@@ -3237,12 +3633,14 @@ prometheusOperator:
         # Value must match version names from https://pkg.go.dev/crypto/tls#pkg-constants
         tlsMinVersion: VersionTLS13
         # The default webhook port is 10250 in order to work out-of-the-box in GKE private clusters and avoid adding firewall rules.
+        # @schema type:[string, integer, null]
         internalPort: 10250
 
       ## Service account for Prometheus Operator Webhook to use.
       ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
       ##
       serviceAccount:
+        # @schema additionalProperties:{"type":["string","null"]}
         annotations: {}
         automountServiceAccountToken: false
         create: true
@@ -3251,7 +3649,9 @@ prometheusOperator:
       ## Configuration for Prometheus operator Webhook service
       ##
       service:
+        # @schema additionalProperties:{"type":["string","null"]}
         annotations: {}
+        # @schema additionalProperties:{"type":["string","null"]}
         labels: {}
         clusterIP: ""
         ipDualStack:
@@ -3262,19 +3662,23 @@ prometheusOperator:
         ## Port to expose on each node
         ## Only used if service.type is 'NodePort'
         ##
+        # @schema type:[string, integer, null]
         nodePort: 31080
 
+        # @schema type:[string, integer, null]
         nodePortTls: 31443
 
         ## Additional ports to open for Prometheus operator Webhook service
         ## ref: https://kubernetes.io/docs/concepts/services-networking/service/#multi-port-services
         ##
+        # @schema item:object;itemAdditionalProperties:true
         additionalPorts: []
 
         ## Loadbalancer IP
         ## Only use if service.type is "LoadBalancer"
         ##
         loadBalancerIP: ""
+        # @schema item:string
         loadBalancerSourceRanges: []
 
         ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -3289,33 +3693,38 @@ prometheusOperator:
         ## List of IP addresses at which the Prometheus server service is available
         ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
         ##
+        # @schema item:string
         externalIPs: []
 
       # ## Labels to add to the operator webhook deployment
       # ##
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
       ## Annotations to add to the operator webhook deployment
       ##
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
 
       ## Labels to add to the operator webhook pod
       ##
+      # @schema additionalProperties:{"type":["string","null"]}
       podLabels: {}
 
       ## Annotations to add to the operator webhook pod
       ##
+      # @schema additionalProperties:{"type":["string","null"]}
       podAnnotations: {}
 
       ## Assign a PriorityClassName to pods if set
-      # priorityClassName: ""
+      priorityClassName: ""
 
       ## Define Log Format
       # Use logfmt (default) or json logging
-      # logFormat: logfmt
+      logFormat: ""
 
       ## Decrease log verbosity to errors only
-      # logLevel: error
+      logLevel: ""
 
       ## Prometheus-operator webhook image
       ##
@@ -3327,13 +3736,6 @@ prometheusOperator:
         sha: ""
         pullPolicy: IfNotPresent
 
-      ## Define Log Format
-      # Use logfmt (default) or json logging
-      # logFormat: logfmt
-
-      ## Decrease log verbosity to errors only
-      # logLevel: error
-
       ## PromQL parser options to enable for the admission webhook when validating PrometheusRule resources.
       ## The options are passed to the prometheus-operator admission-webhook binary as a comma-separated --promql-options value.
       ## Requires prometheus-operator admission-webhook v0.91.0 or newer.
@@ -3341,11 +3743,13 @@ prometheusOperator:
       ## Since v0.96.0, duration expressions and extended range selectors are always enabled, so
       ## duration-expression-parsing and extended-range-selectors are deprecated and have no effect.
       ##
+      # @schema item:string
       promqlOptions: []
 
 
       ## Liveness probe
       ##
+      # @schema skipProperties:true;additionalProperties:true
       livenessProbe:
         enabled: true
         failureThreshold: 3
@@ -3356,6 +3760,7 @@ prometheusOperator:
 
       ## Readiness probe
       ##
+      # @schema skipProperties:true;additionalProperties:true
       readinessProbe:
         enabled: true
         failureThreshold: 3
@@ -3366,6 +3771,7 @@ prometheusOperator:
 
       ## Resource limits & requests
       ##
+      # @schema skipProperties:true;additionalProperties:true
       resources: {}
       # limits:
       #   cpu: 200m
@@ -3382,12 +3788,14 @@ prometheusOperator:
       ## Define which Nodes the Pods are scheduled on.
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
       ##
+      # @schema skipProperties:true;additionalProperties:true
       nodeSelector:
         kubernetes.io/os: linux
 
       ## Tolerations for use with node taints
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
       ##
+      # @schema item:object;itemAdditionalProperties:true
       tolerations: []
       # - key: "key"
       #   operator: "Equal"
@@ -3397,6 +3805,7 @@ prometheusOperator:
       ## Assign custom affinity rules to the prometheus operator
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
       ##
+      # @schema skipProperties:true;additionalProperties:true
       affinity: {}
         # nodeAffinity:
         #   requiredDuringSchedulingIgnoredDuringExecution:
@@ -3407,6 +3816,7 @@ prometheusOperator:
         #         values:
         #         - e2e-az1
       #         - e2e-az2
+      # @schema skipProperties:true;additionalProperties:true
       dnsConfig: {}
         # nameservers:
         #   - 1.2.3.4
@@ -3417,6 +3827,7 @@ prometheusOperator:
         #   - name: ndots
         #     value: "2"
         #   - name: edns0
+      # @schema skipProperties:true;additionalProperties:true
       securityContext:
         fsGroup: 65534
         runAsGroup: 65534
@@ -3428,6 +3839,7 @@ prometheusOperator:
       ## Container-specific security context configuration
       ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
       ##
+      # @schema skipProperties:true;additionalProperties:true
       containerSecurityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -3458,6 +3870,7 @@ prometheusOperator:
       ## before disabling the job or the admission webhooks while prometheusOperator.tls.enabled is true.
       ##
       secretType: kubernetes.io/tls
+      # @schema skipProperties:true;additionalProperties:true
       resources: {}
       ## Provide a priority class name to the webhook patching job
       ##
@@ -3465,22 +3878,30 @@ prometheusOperator:
       ttlSecondsAfterFinished: 60
       ## Maximum active time, in seconds, for each certificate creation and webhook patch Job.
       ## Set a positive integer or leave null for no Job deadline.
+      # @schema type:[integer, null]
       activeDeadlineSeconds: null
       ## Retry limit for each Job. Set to zero to disable retries or leave null for the Kubernetes default (6).
+      # @schema type:[integer, null]
       backoffLimit: null
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
       #   argocd.argoproj.io/hook: PreSync
       #   argocd.argoproj.io/hook-delete-policy: HookSucceeded
+      # @schema additionalProperties:{"type":["string","null"]}
       podAnnotations: {}
+      # @schema skipProperties:true;additionalProperties:true
       nodeSelector:
         kubernetes.io/os: linux
+      # @schema skipProperties:true;additionalProperties:true
       affinity: {}
+      # @schema item:object;itemAdditionalProperties:true
       tolerations: []
 
       ## SecurityContext holds pod-level security attributes and common container settings.
       ## This defaults to non root user with uid 2000 and gid 2000. *v1.PodSecurityContext  false
       ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
       ##
+      # @schema skipProperties:true;additionalProperties:true
       securityContext:
         runAsGroup: 2000
         runAsNonRoot: true
@@ -3492,12 +3913,14 @@ prometheusOperator:
       ##
       serviceAccount:
         create: true
+        # @schema additionalProperties:{"type":["string","null"]}
         annotations: {}
         ## Both Jobs use the mounted token to access the Kubernetes API.
         automountServiceAccountToken: true
 
     # Security context for create job container
     createSecretJob:
+      # @schema skipProperties:true;additionalProperties:true
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -3507,6 +3930,7 @@ prometheusOperator:
 
       # Security context for patch job container
     patchWebhookJob:
+      # @schema skipProperties:true;additionalProperties:true
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -3520,30 +3944,35 @@ prometheusOperator:
       # self-signed root certificate
       rootCert:
         duration: ""  # default to be 5y
+        # @schema type:[integer, null]
         # -- Set the revisionHistoryLimit on the Certificate. See
         # https://cert-manager.io/docs/reference/api-docs/#cert-manager.io/v1.CertificateSpec
         # Defaults to nil.
         revisionHistoryLimit:
       admissionCert:
         duration: ""  # default to be 1y
+        # @schema type:[integer, null]
         # -- Set the revisionHistoryLimit on the Certificate. See
         # https://cert-manager.io/docs/reference/api-docs/#cert-manager.io/v1.CertificateSpec
         # Defaults to nil.
         revisionHistoryLimit:
-      # issuerRef:
+      # @schema skipProperties:true;additionalProperties:true
+      issuerRef: {}
       #   name: "issuer"
       #   kind: "ClusterIssuer"
 
+      # @schema skipProperties:true;additionalProperties:true
       # -- Set the private key algorithm and size for the Certificate. See
       # https://cert-manager.io/docs/reference/api-docs/#cert-manager.io/v1.CertificatePrivateKey
       # Defaults to RSA 2048
-      # privateKey:
+      privateKey: {}
       #   algorithm: ECDSA
       #   size: 384
 
   ## Namespaces to scope the interaction of the Prometheus Operator and the apiserver (allow list).
   ## This is mutually exclusive with denyNamespaces. Setting this to an empty object will disable the configuration
   ##
+  # @schema patternProperties:{"^releaseNamespace$": {"type": ["boolean", "null"]}, "^additional$": {"type": ["array", "null"], "items": {"type": "string"}}}
   namespaces: {}
     # releaseNamespace: true
     # additional:
@@ -3551,13 +3980,18 @@ prometheusOperator:
 
   ## Namespaces not to scope the interaction of the Prometheus Operator (deny list).
   ##
+  # @schema item:string
   denyNamespaces: []
 
   ## Filter namespaces to look for prometheus-operator custom resources
   ##
+  # @schema type:[array, string, null];item:string
   alertmanagerInstanceNamespaces: []
+  # @schema type:[array, string, null];item:string
   alertmanagerConfigNamespaces: []
+  # @schema type:[array, string, null];item:string
   prometheusInstanceNamespaces: []
+  # @schema type:[array, string, null];item:string
   thanosRulerInstanceNamespaces: []
 
   ## The clusterDomain value will be added to the cluster.peer option of the alertmanager.
@@ -3565,6 +3999,7 @@ prometheusOperator:
   ## With this specified option cluster.peer will have value alertmanager-monitoring-alertmanager-0.alertmanager-operated.namespace.svc.cluster-domain:9094
   ##
   # clusterDomain: "cluster.local"
+  clusterDomain: ""
 
   networkPolicy:
     ## Enable creation of NetworkPolicy resources.
@@ -3577,11 +4012,13 @@ prometheusOperator:
     #  * cilium     for cilium.io/v2/CiliumNetworkPolicy
     flavor: kubernetes
 
-    # cilium:
-    #   egress:
+    cilium:
+      # @schema item:object;itemAdditionalProperties:true
+      egress: []
 
     ## match labels used in selector
-    # matchLabels: {}
+    # @schema additionalProperties:{"type":["string","null"]}
+    matchLabels: {}
 
   ## Service account for Prometheus Operator to use.
   ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
@@ -3590,16 +4027,20 @@ prometheusOperator:
     create: true
     name: ""
     automountServiceAccountToken: true
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
 
   # -- terminationGracePeriodSeconds for container lifecycle hook
   terminationGracePeriodSeconds: 30
+  # @schema skipProperties:true;additionalProperties:true
   # -- Specify lifecycle hooks for the  controller
   lifecycle: {}
   ## Configuration for Prometheus operator service
   ##
   service:
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
     clusterIP: ""
     ipDualStack:
@@ -3610,19 +4051,23 @@ prometheusOperator:
   ## Port to expose on each node
   ## Only used if service.type is 'NodePort'
   ##
+    # @schema type:[string, integer, null]
     nodePort: 30080
 
+    # @schema type:[string, integer, null]
     nodePortTls: 30443
 
   ## Additional ports to open for Prometheus operator service
   ## ref: https://kubernetes.io/docs/concepts/services-networking/service/#multi-port-services
   ##
+    # @schema item:object;itemAdditionalProperties:true
     additionalPorts: []
 
   ## Loadbalancer IP
   ## Only use if service.type is "LoadBalancer"
   ##
     loadBalancerIP: ""
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -3637,41 +4082,48 @@ prometheusOperator:
     ## List of IP addresses at which the Prometheus server service is available
     ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
     ##
+    # @schema item:string
     externalIPs: []
 
   # ## Labels to add to the operator deployment
   # ##
+  # @schema additionalProperties:{"type":["string","null"]}
   labels: {}
 
   ## Annotations to add to the operator deployment
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   annotations: {}
 
   ## Labels to add to the operator pod
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   podLabels: {}
 
   ## Annotations to add to the operator pod
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   podAnnotations: {}
 
   ## Assign a podDisruptionBudget to the operator
   ##
+  # @schema patternProperties:{"^maxUnavailable$": {"type": ["string", "integer", "null"]}}
   podDisruptionBudget:
     enabled: false
+    # @schema type:[string, integer, null]
     minAvailable: 1
     # maxUnavailable: ""
     unhealthyPodEvictionPolicy: AlwaysAllow
 
   ## Assign a PriorityClassName to pods if set
-  # priorityClassName: ""
+  priorityClassName: ""
 
   ## Define Log Format
   # Use logfmt (default) or json logging
-  # logFormat: logfmt
+  logFormat: ""
 
   ## Decrease log verbosity to errors only
-  # logLevel: error
+  logLevel: ""
 
   kubeletService:
     ## If true, the operator will create and maintain a service for scraping kubelets
@@ -3698,6 +4150,7 @@ prometheusOperator:
   ## Disable the /debug/pprof endpoints of prometheus-operator (--disable-pprof)
   disablePprof: false
 
+  # @schema item:string
   extraArgs: []
   #  - --labels="cluster=talos-cluster"
 
@@ -3709,6 +4162,7 @@ prometheusOperator:
     selfMonitor: true
 
     ## Labels for ServiceMonitor
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
 
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
@@ -3744,6 +4198,7 @@ prometheusOperator:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## Scrape timeout. If not set, the Prometheus default scrape timeout is used.
@@ -3751,6 +4206,7 @@ prometheusOperator:
 
     ## Metric relabel configs to apply to samples before ingestion.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -3758,6 +4214,7 @@ prometheusOperator:
 
     #   relabel configs to apply to samples before ingestion.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -3768,6 +4225,7 @@ prometheusOperator:
 
   ## Resource limits & requests
   ##
+  # @schema skipProperties:true;additionalProperties:true
   resources: {}
   # limits:
   #   cpu: 200m
@@ -3779,7 +4237,9 @@ prometheusOperator:
   ## Operator Environment
   ##  env:
   ##    VARIABLE: value
+  # @schema additionalProperties:{"type":["string","integer","number","boolean","null"]}
   env:
+    # @schema type:[string, integer, number, boolean, null]
     GOGC: "30"
 
   # Required for use in managed kubernetes clusters (such as AWS EKS) with custom CNI (such as calico),
@@ -3790,12 +4250,14 @@ prometheusOperator:
   ## Define which Nodes the Pods are scheduled on.
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
   ##
+  # @schema skipProperties:true;additionalProperties:true
   nodeSelector:
     kubernetes.io/os: linux
 
   ## Tolerations for use with node taints
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
   ##
+  # @schema item:object;itemAdditionalProperties:true
   tolerations: []
   # - key: "key"
   #   operator: "Equal"
@@ -3805,6 +4267,7 @@ prometheusOperator:
   ## Assign custom affinity rules to the prometheus operator
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
   ##
+  # @schema skipProperties:true;additionalProperties:true
   affinity: {}
     # nodeAffinity:
     #   requiredDuringSchedulingIgnoredDuringExecution:
@@ -3815,6 +4278,7 @@ prometheusOperator:
     #         values:
     #         - e2e-az1
     #         - e2e-az2
+  # @schema skipProperties:true;additionalProperties:true
   dnsConfig: {}
     # nameservers:
     #   - 1.2.3.4
@@ -3825,6 +4289,7 @@ prometheusOperator:
     #   - name: ndots
     #     value: "2"
   #   - name: edns0
+  # @schema skipProperties:true;additionalProperties:true
   securityContext:
     fsGroup: 65534
     runAsGroup: 65534
@@ -3835,11 +4300,13 @@ prometheusOperator:
 
   ## Setup hostUsers for prometheus-operator
   ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/user-namespaces/
+  # @schema type:[boolean, null]
   hostUsers: ~
 
   ## Container-specific security context configuration
   ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
   ##
+  # @schema skipProperties:true;additionalProperties:true
   containerSecurityContext:
     allowPrivilegeEscalation: false
     readOnlyRootFilesystem: true
@@ -3854,23 +4321,28 @@ prometheusOperator:
     # Recommender responsible for generating recommendation for the object.
     # List should be empty (then the default recommender will generate the recommendation)
     # or contain exactly one recommender.
-    # recommenders:
+    # @schema item:object;itemAdditionalProperties:true
+    recommenders: []
     # - name: custom-recommender-performance
 
     # List of resources that the vertical pod autoscaler can control. Defaults to cpu and memory
+    # @schema item:string
     controlledResources: []
     # Specifies which resource values should be controlled: RequestsOnly or RequestsAndLimits.
-    # controlledValues: RequestsAndLimits
+    controlledValues: ""
 
     # Define the max allowed resources for the pod
+    # @schema skipProperties:true;additionalProperties:true
     maxAllowed: {}
     # cpu: 200m
     # memory: 100Mi
     # Define the min allowed resources for the pod
+    # @schema skipProperties:true;additionalProperties:true
     minAllowed: {}
     # cpu: 200m
     # memory: 100Mi
 
+    # @schema skipProperties:true;additionalProperties:true
     updatePolicy:
       # Specifies minimal number of replicas which need to be alive for VPA Updater to attempt pod eviction
       # minReplicas: 1
@@ -3893,18 +4365,20 @@ prometheusOperator:
   ## Prometheus image to use for prometheuses managed by the operator
   ##
   # prometheusDefaultBaseImage: prometheus/prometheus
+  prometheusDefaultBaseImage: ""
 
   ## Prometheus image registry to use for prometheuses managed by the operator
   ##
-  # prometheusDefaultBaseImageRegistry: quay.io
+  prometheusDefaultBaseImageRegistry: quay.io
 
   ## Alertmanager image to use for alertmanagers managed by the operator
   ##
   # alertmanagerDefaultBaseImage: prometheus/alertmanager
+  alertmanagerDefaultBaseImage: ""
 
   ## Alertmanager image registry to use for alertmanagers managed by the operator
   ##
-  # alertmanagerDefaultBaseImageRegistry: quay.io
+  alertmanagerDefaultBaseImageRegistry: quay.io
 
   ## Prometheus-config-reloader
   ##
@@ -3922,6 +4396,7 @@ prometheusOperator:
     enableProbe: false
 
     # resource config for prometheusConfigReloader
+    # @schema skipProperties:true;additionalProperties:true
     resources: {}
       # requests:
       #   cpu: 200m
@@ -3962,6 +4437,7 @@ prometheusOperator:
   ##   featureGates:
   ##     PrometheusAgentDaemonSet: true
   ##     StatusForConfigurationResources: true
+  # @schema additionalProperties:{"type":["boolean","string","null"]}
   featureGates: {}
 
   ## If false then the user will opt out of automounting API credentials.
@@ -3970,10 +4446,12 @@ prometheusOperator:
 
   ## Additional volumes
   ##
+  # @schema item:object;itemAdditionalProperties:true
   extraVolumes: []
 
   ## Additional volume mounts
   ##
+  # @schema item:object;itemAdditionalProperties:true
   extraVolumeMounts: []
 
 ## Deploy a Prometheus instance
@@ -3989,10 +4467,12 @@ prometheus:
 
   ## Annotations for Prometheus
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   annotations: {}
 
   ## Additional labels for Prometheus
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   additionalLabels: {}
 
   ## Configure network policy for the prometheus
@@ -4005,18 +4485,23 @@ prometheus:
     #  * cilium     for cilium.io/v2/CiliumNetworkPolicy
     flavor: kubernetes
 
+    # @schema type:[string, null]
     namespace:
 
-    # cilium:
+    # @schema patternProperties:{"^endpointSelector$": {"type": ["object", "null"], "additionalProperties": true}, "^egress$": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}, "^ingress$": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}}
+    cilium: {}
     #   endpointSelector:
     #   egress:
     #   ingress:
 
-    # egress:
+    # @schema item:object;itemAdditionalProperties:true
+    egress: []
     # - {}
-    # ingress:
+    # @schema item:object;itemAdditionalProperties:true
+    ingress: []
     # - {}
-    # podSelector:
+    # @schema skipProperties:true;additionalProperties:true
+    podSelector: {}
     #   matchLabels:
     #     app: prometheus
 
@@ -4026,6 +4511,7 @@ prometheus:
   serviceAccount:
     create: true
     name: ""
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
     automountServiceAccountToken: true
 
@@ -4054,9 +4540,11 @@ prometheus:
   ## ServiceMonitors, such as Grafana Alloy, do not support scrape classes and still need the Secret.
   ## ref: https://prometheus-operator.dev/docs/developer/scrapeclass/
   ##
+  # @schema additionalProperties:true
   controlPlaneScrapeClass:
     enabled: false
     name: kube-prometheus-stack-control-plane
+    # @schema skipProperties:true;additionalProperties:true
     authorization:
       type: Bearer
       credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
@@ -4068,7 +4556,9 @@ prometheus:
   # (Please remember to change ${kube-prometheus-stack.fullname} and ${namespace}. Not just copy and paste!)
   thanosService:
     enabled: false
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -4094,12 +4584,16 @@ prometheus:
 
     ## gRPC port config
     portName: grpc
+    # @schema type:[string, integer, null]
     port: 10901
+    # @schema type:[string, integer, null]
     targetPort: "grpc"
 
     ## HTTP port config (for metrics)
     httpPortName: http
+    # @schema type:[string, integer, null]
     httpPort: 10902
+    # @schema type:[string, integer, null]
     targetHttpPort: "http"
 
     ## ClusterIP to assign
@@ -4108,7 +4602,9 @@ prometheus:
 
     ## Port to expose on each node, if service type is NodePort
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30901
+    # @schema type:[string, integer, null]
     httpNodePort: 30902
 
   # ServiceMonitor to scrape Sidecar metrics
@@ -4117,8 +4613,41 @@ prometheus:
     enabled: false
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
+    ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
+    ##
+    sampleLimit: 0
+
+    ## TargetLimit defines a limit on the number of scraped targets that will be accepted.
+    ##
+    targetLimit: 0
+
+    ## Per-scrape limit on number of labels that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
+    ##
+    labelLimit: 0
+
+    ## Per-scrape limit on length of labels name that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
+    ##
+    labelNameLengthLimit: 0
+
+    ## Per-scrape limit on length of labels value that will be accepted for a sample. Only valid in Prometheus versions 2.27.0 and newer.
+    ##
+    labelValueLengthLimit: 0
+
+    ## Store additional scrape_timeout_seconds, scrape_sample_limit and scrape_body_size_bytes series for each scrape.
+    ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
+    ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
+    ##
+    # @schema type:[boolean, null]
+    extraScrapeMetrics: ~
+
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
 
     ## scheme: HTTP scheme to use for scraping. Can be used with `tlsConfig` for example if using istio mTLS.
@@ -4126,33 +4655,44 @@ prometheus:
 
     ## tlsConfig: TLS configuration to use when scraping the endpoint. For example if using istio mTLS.
     ## Of type: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#tlsconfig
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig: {}
 
+    # @schema type:[string, null]
     bearerTokenFile:
 
     ## Metric relabel configs to apply to samples before ingestion.
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
 
     ## relabel configs to apply to samples before ingestion.
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
 
   # Service for external access to sidecar
   # Enabling this creates a service to expose thanos-sidecar outside the cluster.
   thanosServiceExternal:
     enabled: false
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
     loadBalancerIP: ""
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## gRPC port config
     portName: grpc
+    # @schema type:[string, integer, null]
     port: 10901
+    # @schema type:[string, integer, null]
     targetPort: "grpc"
 
     ## HTTP port config (for metrics)
     httpPortName: http
+    # @schema type:[string, integer, null]
     httpPort: 10902
+    # @schema type:[string, integer, null]
     targetHttpPort: "http"
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -4171,14 +4711,18 @@ prometheus:
 
     ## Port to expose on each node
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30901
+    # @schema type:[string, integer, null]
     httpNodePort: 30902
 
   ## Configuration for Prometheus service
   ##
   service:
     enabled: true
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
     clusterIP: ""
     ipDualStack:
@@ -4188,33 +4732,40 @@ prometheus:
 
     ## Port for Prometheus Service to listen on
     ##
+    # @schema type:[string, integer, null]
     port: 9090
 
     ## To be used with a proxy extraContainer port
+    # @schema type:[string, integer, null]
     targetPort: 9090
 
     ## Port for Prometheus Reloader to listen on
     ##
+    # @schema type:[string, integer, null]
     reloaderWebPort: 8080
 
     ## Port to expose for Prometheus Reloader
     ## Only used if service.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     reloaderWebNodePort: null
 
     ## List of IP addresses at which the Prometheus server service is available
     ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
     ##
+    # @schema item:string
     externalIPs: []
 
     ## Port to expose on each node
     ## Only used if service.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30090
 
     ## Loadbalancer IP
     ## Only use if service.type is "LoadBalancer"
     loadBalancerIP: ""
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -4227,6 +4778,7 @@ prometheus:
 
     ## Additional ports to open for Prometheus service
     ##
+    # @schema item:object;itemAdditionalProperties:true
     additionalPorts: []
     # additionalPorts:
     # - name: oauth-proxy
@@ -4248,6 +4800,7 @@ prometheus:
     ## If you want to modify the ClientIP sessionAffinity timeout
     ## The value must be >0 && <=86400(for 1 day) if ServiceAffinity == "ClientIP"
     ##
+    # @schema skipProperties:true;additionalProperties:true
     sessionAffinityConfig:
       clientIP:
         timeoutSeconds: 10800
@@ -4262,22 +4815,31 @@ prometheus:
   ##
   servicePerReplica:
     enabled: false
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+
+    ## ClusterIP to assign
+    ##
+    clusterIP: ""
 
     ## Port for Prometheus Service per replica to listen on
     ##
+    # @schema type:[string, integer, null]
     port: 9090
 
     ## To be used with a proxy extraContainer port
+    # @schema type:[string, integer, null]
     targetPort: 9090
 
     ## Port to expose on each node
     ## Only used if servicePerReplica.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30091
 
     ## Loadbalancer source IP ranges
     ## Only used if servicePerReplica.type is "LoadBalancer"
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -4298,8 +4860,10 @@ prometheus:
   ## Configure pod disruption budgets for Prometheus
   ## ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget
   ##
+  # @schema patternProperties:{"^maxUnavailable$": {"type": ["string", "integer", "null"]}}
   podDisruptionBudget:
     enabled: false
+    # @schema type:[string, integer, null]
     minAvailable: 1
     # maxUnavailable: ""
     unhealthyPodEvictionPolicy: AlwaysAllow
@@ -4313,23 +4877,28 @@ prometheus:
     # Recommender responsible for generating recommendation for the object.
     # List should be empty (then the default recommender will generate the recommendation)
     # or contain exactly one recommender.
-    # recommenders:
+    # @schema item:object;itemAdditionalProperties:true
+    recommenders: []
     # - name: custom-recommender-performance
 
     # List of resources that the vertical pod autoscaler can control. Defaults to cpu and memory
+    # @schema item:string
     controlledResources: []
     # Specifies which resource values should be controlled: RequestsOnly or RequestsAndLimits.
-    # controlledValues: RequestsAndLimits
+    controlledValues: ""
 
     # Define the max allowed resources for the pod
+    # @schema skipProperties:true;additionalProperties:true
     maxAllowed: {}
     # cpu: 200m
     # memory: 100Mi
     # Define the min allowed resources for the pod
+    # @schema skipProperties:true;additionalProperties:true
     minAllowed: {}
     # cpu: 200m
     # memory: 100Mi
 
+    # @schema skipProperties:true;additionalProperties:true
     updatePolicy:
       # Specifies whether recommended updates are applied when a Pod is started and whether recommended updates
       # are applied during the life of a Pod. Possible values are "Off", "Initial", "Recreate", and "InPlaceOrRecreate".
@@ -4341,38 +4910,46 @@ prometheus:
 
     ingressClassName: ""
 
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
+    # @schema type:[string, integer, null]
     servicePort: 10901
 
     ## Port to expose on each node
     ## Only used if service.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30901
 
     ## Hosts must be provided if Ingress is enabled.
     ##
+    # @schema item:string
     hosts: []
       # - thanos-gateway.domain.com
 
     ## Paths to use for ingress rules
     ##
+    # @schema item:string
     paths: []
     # - /
 
     ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
     ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
-    # pathType: ImplementationSpecific
+    pathType: ImplementationSpecific
 
     ## TLS configuration for Thanos Ingress
     ## Secret must be manually created in the namespace
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tls: []
     # - secretName: thanos-gateway-tls
     #   hosts:
     #   - thanos-gateway.domain.com
     #
 
+  # @schema mergeProperties:true
   # -- BETA: Configure Gateway API routes for the Thanos sidecar Store API.
   # More routes can be added by adding a dictionary key like the 'main' route.
   # Routes target the thanos-discovery Service created by prometheus.thanosService
@@ -4393,11 +4970,15 @@ prometheus:
       # Valid options are GRPCRoute, HTTPRoute, TCPRoute, TLSRoute, UDPRoute
       kind: HTTPRoute
 
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
+      # @schema item:string
       hostnames: []
       # - thanos-sidecar.example.com
+      # @schema item:object;itemAdditionalProperties:true
       parentRefs: []
       # - name: acme-gw
       #   sectionName: grpc
@@ -4407,21 +4988,25 @@ prometheus:
       ## matches, filters and additionalRules will be ignored if this is set to true. Be are
       httpsRedirect: false
 
+      # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
       matches:
         - path:
             type: PathPrefix
             value: /
 
       ## Filters define the filters that are applied to requests that match this rule.
+      # @schema item:object;itemAdditionalProperties:true
       filters: []
 
       ## Timeouts for the generated HTTPRoute backend rule.
       ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      # @schema skipProperties:true;additionalProperties:true
       timeouts: {}
       # request: 120s
       # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
+      # @schema skipProperties:true;additionalProperties:true
       sessionPersistence: {}
       # sessionName: route
       # type: Cookie
@@ -4430,14 +5015,17 @@ prometheus:
       #   lifetimeType: Permanent
 
       ## Additional custom rules that can be added to the route
+      # @schema item:object;itemAdditionalProperties:true
       additionalRules: []
 
   ## ExtraSecret can be used to store various data in an extra secret
   ## (use it for example to store hashed basic auth credentials)
   extraSecret:
     ## if not set, name will be auto generated
-    # name: ""
+    name: ""
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     data: {}
   #   auth: |
   #     foo:$apr1$OFG3Xybp$ckL0FHDAkoXYIlH9.cysT0
@@ -4448,36 +5036,49 @@ prometheus:
 
     ingressClassName: ""
 
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Redirect ingress to an additional defined port on the service
     # servicePort: 8081
+    # @schema type:[string, integer, null]
+    servicePort: null
 
     ## Hostnames.
     ## Must be provided if Ingress is enabled.
     ##
     # hosts:
     #   - prometheus.domain.com
+    # @schema item:string
     hosts: []
 
     ## Paths to use for ingress rules - one path should match the prometheusSpec.routePrefix
     ##
+    # @schema item:string
     paths: []
     # - /
 
     ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
     ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
-    # pathType: ImplementationSpecific
+    pathType: ImplementationSpecific
+
+    ## Extra paths to prepend to every host configuration, e.g. for an ingress controller specific action annotation
+    ##
+    # @schema item:object;itemAdditionalProperties:true
+    extraPaths: []
 
     ## TLS configuration for Prometheus Ingress
     ## Secret must be manually created in the namespace
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tls: []
       # - secretName: prometheus-general-tls
       #   hosts:
       #     - prometheus.example.com
 
+  # @schema mergeProperties:true
   # -- BETA: Configure the gateway routes for the chart here.
   # More routes can be added by adding a dictionary key like the 'main' route.
   # Be aware that this is an early beta of this feature,
@@ -4495,11 +5096,15 @@ prometheus:
       # Valid options are GRPCRoute, HTTPRoute, TCPRoute, TLSRoute, UDPRoute
       kind: HTTPRoute
 
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
+      # @schema item:string
       hostnames: []
       # - my-filter.example.com
+      # @schema item:object;itemAdditionalProperties:true
       parentRefs: []
       # - name: acme-gw
 
@@ -4508,21 +5113,25 @@ prometheus:
       ## matches, filters and additionalRules will be ignored if this is set to true. Be are
       httpsRedirect: false
 
+      # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
       matches:
         - path:
             type: PathPrefix
             value: /
 
       ## Filters define the filters that are applied to requests that match this rule.
+      # @schema item:object;itemAdditionalProperties:true
       filters: []
 
       ## Timeouts for the generated HTTPRoute backend rule.
       ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      # @schema skipProperties:true;additionalProperties:true
       timeouts: {}
       # request: 120s
       # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
+      # @schema skipProperties:true;additionalProperties:true
       sessionPersistence: {}
       # sessionName: route
       # type: Cookie
@@ -4531,6 +5140,7 @@ prometheus:
       #   lifetimeType: Permanent
 
       ## Additional custom rules that can be added to the route
+      # @schema item:object;itemAdditionalProperties:true
       additionalRules: []
 
   ## Configuration for creating an Ingress that will map to each Prometheus replica service
@@ -4541,7 +5151,9 @@ prometheus:
 
     ingressClassName: ""
 
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Final form of the hostname for each per replica ingress is
@@ -4555,12 +5167,13 @@ prometheus:
 
     ## Paths to use for ingress rules
     ##
+    # @schema item:string
     paths: []
     # - /
 
     ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
     ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
-    # pathType: ImplementationSpecific
+    pathType: ImplementationSpecific
 
     ## Secret name containing the TLS certificate for Prometheus per replica ingress
     ## Secret must be manually created in the namespace
@@ -4578,6 +5191,7 @@ prometheus:
   ## Configuration for creating a Gateway API route that will map to each Prometheus replica service
   ## prometheus.servicePerReplica must be enabled
   ##
+  # @schema mergeProperties:true
   routePerReplica:
     main:
       # -- Enables or disables the routePerReplica
@@ -4589,7 +5203,9 @@ prometheus:
       # Valid options are GRPCRoute, HTTPRoute, TCPRoute, TLSRoute, UDPRoute
       kind: HTTPRoute
 
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
       ## Final form of the hostname for each per replica route is
@@ -4600,6 +5216,7 @@ prometheus:
       ## Domain that will be used for the per replica route
       hostDomain: ""
 
+      # @schema item:object;itemAdditionalProperties:true
       parentRefs: []
       # - name: acme-gw
 
@@ -4609,8 +5226,10 @@ prometheus:
       httpsRedirect: false
 
       ## Filters define the filters that are applied to requests that match this rule.
+      # @schema item:object;itemAdditionalProperties:true
       filters: []
 
+      # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
       matches:
         - path:
             type: PathPrefix
@@ -4618,11 +5237,13 @@ prometheus:
 
       ## Timeouts for the generated HTTPRoute backend rule.
       ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      # @schema skipProperties:true;additionalProperties:true
       timeouts: {}
       # request: 120s
       # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
+      # @schema skipProperties:true;additionalProperties:true
       sessionPersistence: {}
       # sessionName: route
       # type: Cookie
@@ -4631,6 +5252,7 @@ prometheus:
       #   lifetimeType: Permanent
 
       ## Additional custom rules that can be added to the route
+      # @schema item:object;itemAdditionalProperties:true
       additionalRules: []
 
   serviceMonitor:
@@ -4644,6 +5266,7 @@ prometheus:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
 
     ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
@@ -4675,19 +5298,27 @@ prometheus:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## scheme: HTTP scheme to use for scraping. Can be used with `tlsConfig` for example if using istio mTLS.
     scheme: ""
 
+    ## proxyUrl: Default proxy URL of the `additionalEndpoints`. It is not applied to the built-in endpoints.
+    ##
+    proxyUrl: ""
+
     ## tlsConfig: TLS configuration to use when scraping the endpoint. For example if using istio mTLS.
     ## Of type: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#tlsconfig
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig: {}
 
+    # @schema type:[string, null]
     bearerTokenFile:
 
     ## Metric relabel configs to apply to samples before ingestion.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -4695,6 +5326,7 @@ prometheus:
 
     #   relabel configs to apply to samples before ingestion.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -4705,6 +5337,7 @@ prometheus:
 
     ## Additional Endpoints
     ##
+    # @schema item:object;itemProperties:{"port": {"type": ["string", "integer"]}, "path": {"type": "string"}, "interval": {"type": ["string", "null"]}, "proxyUrl": {"type": ["string", "null"]}, "scheme": {"type": ["string", "null"]}, "bearerTokenFile": {"type": ["string", "null"]}, "tlsConfig": {"type": ["object", "null"], "additionalProperties": true}, "metricRelabelings": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}, "relabelings": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}}
     additionalEndpoints: []
     # - port: oauth-metrics
     #   path: /metrics
@@ -4719,6 +5352,7 @@ prometheus:
     ## on scaling down and deleting statefulset, respectively.
     ## Requires Kubernetes version 1.27.0+.
     ## Ref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#persistentvolumeclaim-retention
+    # @schema skipProperties:true;additionalProperties:true
     persistentVolumeClaimRetentionPolicy: {}
     #  whenDeleted: Retain
     #  whenScaled: Retain
@@ -4736,10 +5370,12 @@ prometheus:
     ## APIServerConfig
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#apiserverconfig
     ##
+    # @schema skipProperties:true;additionalProperties:true
     apiserverConfig: {}
 
     ## Allows setting additional arguments for the Prometheus container
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.Prometheus
+    # @schema item:object;itemAdditionalProperties:true
     additionalArgs: []
 
     ## Convert all classic histograms to native histograms with custom buckets.
@@ -4777,6 +5413,7 @@ prometheus:
     ## List of scrape classes to expose to scraping objects such as
     ## PodMonitors, ServiceMonitors, Probes and ScrapeConfigs.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     scrapeClasses: []
     # - name: istio-mtls
     #   default: false
@@ -4786,6 +5423,7 @@ prometheus:
 
     ## PodTargetLabels are appended to the `spec.podTargetLabels` field of all PodMonitor and ServiceMonitor objects.
     ##
+    # @schema item:string
     podTargetLabels: []
     # - customlabel
 
@@ -4812,10 +5450,12 @@ prometheus:
 
     ## WebTLSConfig defines the TLS parameters for HTTPS
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#webtlsconfig
+    # @schema skipProperties:true;additionalProperties:true
     web: {}
 
     ## Exemplars related settings that are runtime reloadable.
     ## It requires to enable the exemplar storage feature to be effective.
+    # @schema skipProperties:true;additionalProperties:true
     exemplars: {}
       ## Maximum number of exemplars stored in memory for all series.
       ## If not set, Prometheus uses its default value.
@@ -4824,11 +5464,13 @@ prometheus:
 
     # EnableFeatures API enables access to Prometheus disabled features.
     # ref: https://prometheus.io/docs/prometheus/latest/feature_flags/
+    # @schema item:string
     enableFeatures: []
     # - exemplar-storage
 
     ## https://prometheus.io/docs/guides/opentelemetry
     ##
+    # @schema skipProperties:true;additionalProperties:true
     otlp: {}
       # promoteResourceAttributes: []
       # keepIdentifyingResourceAttributes: false
@@ -4836,6 +5478,7 @@ prometheus:
       # convertHistogramsToNHCB: false
 
     ##
+    # @schema type:[string, null]
     serviceName:
 
     ## Image of Prometheus.
@@ -4850,6 +5493,7 @@ prometheus:
     ## Tolerations for use with node taints
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tolerations: []
     #  - key: "key"
     #    operator: "Equal"
@@ -4859,6 +5503,7 @@ prometheus:
     ## If specified, the pod's topology spread constraints.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     topologySpreadConstraints: []
     # - maxSkew: 1
     #   topologyKey: topology.kubernetes.io/zone
@@ -4876,6 +5521,7 @@ prometheus:
     ##
     ## Default configuration will connect to the alertmanager deployed as part of this release
     ##
+    # @schema item:object;itemAdditionalProperties:true
     alertingEndpoints: []
     # - name: ""
     #   namespace: ""
@@ -4888,6 +5534,7 @@ prometheus:
 
     ## External labels to add to any time series or alerts when communicating with external systems
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     externalLabels: {}
 
     ## enable --web.enable-remote-write-receiver flag on prometheus-server
@@ -4898,6 +5545,7 @@ prometheus:
     ## scrape_body_size_bytes. Useful for seeing how close targets are to their configured limits.
     ## Uses the operator default when left unset (~). Requires Prometheus >= v2.32.0.
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## Name of the external label used to denote replica name
@@ -4923,6 +5571,7 @@ prometheus:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
+    # @schema skipProperties:true;additionalProperties:true
     nodeSelector:
       kubernetes.io/os: linux
 
@@ -4931,24 +5580,29 @@ prometheus:
     ## reflected in the running Pods. To change the secrets mounted into the Prometheus Pods, the object must be deleted and recreated
     ## with the new list of secrets.
     ##
+    # @schema item:string
     secrets: []
 
     ## ConfigMaps is a list of ConfigMaps in the same namespace as the Prometheus object, which shall be mounted into the Prometheus Pods.
     ## The ConfigMaps are mounted into /etc/prometheus/configmaps/.
     ##
+    # @schema item:string
     configMaps: []
 
     ## QuerySpec defines the query command line flags when starting Prometheus.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#queryspec
     ##
+    # @schema skipProperties:true;additionalProperties:true
     query: {}
 
     ## Minimum number of rule ConfigMap volumes mounted in each Prometheus Pod. Reserving volumes avoids a Pod rollout
     ## when the number of generated rule ConfigMaps changes within this minimum. Operator default is 3; 0 mounts only the
     ## generated ConfigMaps. Not used in agent mode.
+    # @schema type:[integer, null]
     ruleConfigMapsMinimumCount: ~
 
     ## If nil, select own namespace. Namespaces to be selected for PrometheusRules discovery.
+    # @schema skipProperties:true;additionalProperties:true
     ruleNamespaceSelector: {}
     ## Example which selects PrometheusRules in namespaces with label "prometheus" set to "somelabel"
     # ruleNamespaceSelector:
@@ -4964,6 +5618,7 @@ prometheus:
     ## PrometheusRules to be selected for target discovery.
     ## If {}, select all PrometheusRules
     ##
+    # @schema skipProperties:true;additionalProperties:true
     ruleSelector: {}
     ## Example which select all PrometheusRules resources
     ## with label "prometheus" with values any of "example-rules" or "example-rules-2"
@@ -4989,6 +5644,7 @@ prometheus:
     ## ServiceMonitors to be selected for target discovery.
     ## If {}, select all ServiceMonitors
     ##
+    # @schema skipProperties:true;additionalProperties:true
     serviceMonitorSelector: {}
     ## Example which selects ServiceMonitors with label "prometheus" set to "somelabel"
     # serviceMonitorSelector:
@@ -4997,6 +5653,7 @@ prometheus:
 
     ## Namespaces to be selected for ServiceMonitor discovery.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     serviceMonitorNamespaceSelector: {}
     ## Example which selects ServiceMonitors in namespaces with label "prometheus" set to "somelabel"
     # serviceMonitorNamespaceSelector:
@@ -5012,6 +5669,7 @@ prometheus:
     ## PodMonitors to be selected for target discovery.
     ## If {}, select all PodMonitors
     ##
+    # @schema skipProperties:true;additionalProperties:true
     podMonitorSelector: {}
     ## Example which selects PodMonitors with label "prometheus" set to "somelabel"
     # podMonitorSelector:
@@ -5019,6 +5677,7 @@ prometheus:
     #     prometheus: somelabel
 
     ## If nil, select own namespace. Namespaces to be selected for PodMonitor discovery.
+    # @schema skipProperties:true;additionalProperties:true
     podMonitorNamespaceSelector: {}
     ## Example which selects PodMonitor in namespaces with label "prometheus" set to "somelabel"
     # podMonitorNamespaceSelector:
@@ -5034,6 +5693,7 @@ prometheus:
     ## Probes to be selected for target discovery.
     ## If {}, select all Probes
     ##
+    # @schema skipProperties:true;additionalProperties:true
     probeSelector: {}
     ## Example which selects Probes with label "prometheus" set to "somelabel"
     # probeSelector:
@@ -5041,6 +5701,7 @@ prometheus:
     #     prometheus: somelabel
 
     ## If nil, select own namespace. Namespaces to be selected for Probe discovery.
+    # @schema skipProperties:true;additionalProperties:true
     probeNamespaceSelector: {}
     ## Example which selects Probe in namespaces with label "prometheus" set to "somelabel"
     # probeNamespaceSelector:
@@ -5059,6 +5720,7 @@ prometheus:
     ## scrapeConfigs to be selected for target discovery.
     ## If {}, select all scrapeConfigs
     ##
+    # @schema skipProperties:true;additionalProperties:true
     scrapeConfigSelector: {}
     ## Example which selects scrapeConfigs with label "prometheus" set to "somelabel"
     # scrapeConfigSelector:
@@ -5067,6 +5729,7 @@ prometheus:
 
     ## If nil, select own namespace. Namespaces to be selected for scrapeConfig discovery.
     ## If null, exclude the field from the prometheusSpec (keeping downward compatibility with older versions of CRD)
+    # @schema skipProperties:true;additionalProperties:true
     scrapeConfigNamespaceSelector: {}
     ## Example which selects scrapeConfig in namespaces with label "prometheus" set to "somelabel"
     # scrapeConfigNamespaceSelector:
@@ -5083,6 +5746,7 @@ prometheus:
 
     ## Maximum percentage of the data volume's capacity used by the metrics, between 0 and 100.
     ## Requires Prometheus >= v3.11.0, ignored by older versions.
+    # @schema type:[string, integer, number, null]
     retentionPercentage: ""
 
     ## Allow out-of-order/out-of-bounds samples ingested into Prometheus for a specified duration
@@ -5091,10 +5755,12 @@ prometheus:
       outOfOrderTimeWindow: 0s
 
       ## Per-chunk-type encoding overrides, requires Prometheus >= v3.13.0.
+      # @schema skipProperties:true;additionalProperties:true
       chunkEncoding: {}
         # floats: Xor2
 
       ## Ratio of stale series in memory, between 0 and 1, at which stale series are compacted into persistent blocks.
+      # @schema type:[string, number, null]
       staleSeriesCompactionThreshold: ""
 
     ## Enable compression of the write-ahead log using Snappy.
@@ -5138,6 +5804,7 @@ prometheus:
     ## Standard object's metadata. More info: https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#metadata
     ## Metadata Labels and Annotations gets propagated to the prometheus pods.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     podMetadata: {}
     # labels:
     #   app: prometheus
@@ -5157,6 +5824,7 @@ prometheus:
     ## Assign custom affinity rules to the prometheus instance
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     affinity: {}
     # nodeAffinity:
     #   requiredDuringSchedulingIgnoredDuringExecution:
@@ -5170,16 +5838,20 @@ prometheus:
 
     ## The remote_read spec configuration for Prometheus.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#remotereadspec
+    # @schema item:object;itemAdditionalProperties:true
     remoteRead: []
     # - url: http://remote1/read
     ## additionalRemoteRead is appended to remoteRead
+    # @schema item:object;itemAdditionalProperties:true
     additionalRemoteRead: []
 
     ## The remote_write spec configuration for Prometheus.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#remotewritespec
+    # @schema item:object;itemAdditionalProperties:true
     remoteWrite: []
     # - url: http://remote1/push
     ## additionalRemoteWrite is appended to remoteWrite
+    # @schema item:object;itemAdditionalProperties:true
     additionalRemoteWrite: []
 
     ## Enable/Disable Grafana dashboards provisioning for prometheus remote write feature
@@ -5187,6 +5859,7 @@ prometheus:
 
     ## Resource limits & requests
     ##
+    # @schema skipProperties:true;additionalProperties:true
     resources: {}
     # requests:
     #   memory: 400Mi
@@ -5194,6 +5867,7 @@ prometheus:
     ## Prometheus StorageSpec for persistent data
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/storage.md
     ##
+    # @schema skipProperties:true;additionalProperties:true
     storageSpec: {}
     ## Using PersistentVolumeClaim
     ##
@@ -5212,9 +5886,11 @@ prometheus:
     #    medium: Memory
 
     # Additional volumes on the output StatefulSet definition.
+    # @schema item:object;itemAdditionalProperties:true
     volumes: []
 
     # Additional VolumeMounts on the output StatefulSet definition.
+    # @schema item:object;itemAdditionalProperties:true
     volumeMounts: []
 
     ## AdditionalScrapeConfigs allows specifying additional Prometheus scrape configurations. Scrape configurations
@@ -5229,6 +5905,7 @@ prometheus:
     ## The scrape configuration example below will find master nodes, provided they have the name .*mst.*, relabel the
     ## port to 2379 and allow etcd scraping provided it is running on all Kubernetes master nodes
     ##
+    # @schema type:[array, string, null]
     additionalScrapeConfigs: []
     # - job_name: kube-etcd
     #   kubernetes_sd_configs:
@@ -5263,7 +5940,7 @@ prometheus:
     # additionalScrapeConfigs: |
     #  - job_name: "node-exporter"
     #    gce_sd_configs:
-    #    {{range $zone := .Values.gcp_zones}}
+    #    {{range $zone := .Values.global.gcp_zones}}
     #    - project: "project1"
     #      zone: "{{$zone}}"
     #      port: 9100
@@ -5275,6 +5952,7 @@ prometheus:
     ## If additional scrape configurations are already deployed in a single secret file you can use this section.
     ## Expected values are the secret name and key
     ## Cannot be used with additionalScrapeConfigs
+    # @schema patternProperties:{"^enabled$": {"type": ["boolean", "null"]}, "^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
     additionalScrapeConfigsSecret: {}
       # enabled: false
       # name:
@@ -5282,6 +5960,7 @@ prometheus:
 
     ## additionalPrometheusSecretsAnnotations allows to add annotations to the kubernetes secret. This can be useful
     ## when deploying via spinnaker to disable versioning on the secret, strategy.spinnaker.io/versioned: 'false'
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalPrometheusSecretsAnnotations: {}
 
     ## AdditionalAlertManagerConfigs allows for manual configuration of alertmanager jobs in the form as specified
@@ -5291,6 +5970,7 @@ prometheus:
     ## feature may expose the possibility to break upgrades of Prometheus. It is advised to review Prometheus release
     ## notes to ensure that no incompatible AlertManager configs are going to break Prometheus after the upgrade.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     additionalAlertManagerConfigs: []
     # - consul_sd_configs:
     #   - server: consul.dev.test:8500
@@ -5304,6 +5984,7 @@ prometheus:
     ## them separately from the helm deployment, you can use this section.
     ## Expected values are the secret name and key
     ## Cannot be used with additionalAlertManagerConfigs
+    # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}, "^optional$": {"type": ["boolean", "null"]}}
     additionalAlertManagerConfigsSecret: {}
       # name:
       # key:
@@ -5316,6 +5997,7 @@ prometheus:
     ## possibility to break upgrades of Prometheus. It is advised to review Prometheus release notes to ensure that no incompatible alert relabel
     ## configs are going to break Prometheus after the upgrade.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     additionalAlertRelabelConfigs: []
     # - separator: ;
     #   regex: prometheus_replica
@@ -5326,6 +6008,7 @@ prometheus:
     ## them separately from the helm deployment, you can use this section.
     ## Expected values are the secret name and key
     ## Cannot be used with additionalAlertRelabelConfigs
+    # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
     additionalAlertRelabelConfigsSecret: {}
       # name:
       # key:
@@ -5334,6 +6017,7 @@ prometheus:
     ## This defaults to non root user with uid 1000 and gid 2000.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md
     ##
+    # @schema skipProperties:true;additionalProperties:true
     securityContext:
       runAsGroup: 2000
       runAsNonRoot: true
@@ -5344,6 +6028,7 @@ prometheus:
 
     ## DNS configuration for Prometheus.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.PodDNSConfig
+    # @schema skipProperties:true;additionalProperties:true
     dnsConfig: {}
 
     ## DNS policy for Prometheus.
@@ -5359,6 +6044,7 @@ prometheus:
     ## This is experimental and may change significantly without backward compatibility in any release.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#thanosspec
     ##
+    # @schema additionalProperties:true;patternProperties:{"^objectStorageConfig$": {"type": ["object", "null"], "properties": {"existingSecret": {"type": ["object", "null"], "properties": {"name": {"type": ["string", "null"]}, "key": {"type": ["string", "null"]}}, "additionalProperties": false}, "secret": {"type": ["object", "null"], "additionalProperties": true}}, "additionalProperties": false}}
     thanos: {}
       # image: quay.io/thanos/thanos
       # secretProviderClass:
@@ -5387,6 +6073,7 @@ prometheus:
 
     ## Containers allows injecting additional containers. This is meant to allow adding an authentication proxy to a Prometheus pod.
     ## if using proxy extraContainer update targetPort with proxy container port
+    # @schema item:object;itemAdditionalProperties:true
     containers: []
     # containers:
     # - name: oauth-proxy
@@ -5407,6 +6094,7 @@ prometheus:
 
     ## InitContainers allows injecting additional initContainers. This is meant to allow doing some changes
     ## (permissions, dir tree) on mounted volumes before starting prometheus
+    # @schema item:object;itemAdditionalProperties:true
     initContainers: []
 
     ## PortName to use for Prometheus.
@@ -5415,6 +6103,8 @@ prometheus:
 
     ## ArbitraryFSAccessThroughSMs configures whether configuration based on a service monitor can access arbitrary files
     ## on the file system of the Prometheus container e.g. bearer token files.
+    ## Either a boolean or an object, e.g. `deny: true`
+    # @schema type:[boolean, object, null];additionalProperties:true
     arbitraryFSAccessThroughSMs: false
 
     ## OverrideHonorLabels if set to true overrides all user configured honor_labels. If HonorLabels is set in ServiceMonitor
@@ -5438,22 +6128,26 @@ prometheus:
     ## PrometheusRulesExcludedFromEnforce - list of prometheus rules to be excluded from enforcing of adding namespace labels.
     ## Works only if enforcedNamespaceLabel set to true. Make sure both ruleNamespace and ruleName are set for each pair
     ## Deprecated, use `excludedFromEnforcement` instead
+    # @schema item:object;itemAdditionalProperties:true
     prometheusRulesExcludedFromEnforce: []
 
     ## ExcludedFromEnforcement - list of object references to PodMonitor, ServiceMonitor, Probe and PrometheusRule objects
     ## to be excluded from enforcing a namespace label of origin.
     ## Works only if enforcedNamespaceLabel set to true.
     ## See https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#objectreference
+    # @schema type:[array, string, null]
     excludedFromEnforcement: []
 
     ## QueryLogFile specifies the file to which PromQL queries are logged. Note that this location must be writable,
     ## and can be persisted using an attached volume. Alternatively, the location can be set to a stdout location such
     ## as /dev/stdout to log querie information to the default Prometheus log stream. This is only available in versions
     ## of Prometheus >= 2.16.0. For more details, see the Prometheus docs (https://prometheus.io/docs/guides/query-log/)
+    # @schema type:[boolean, string, null]
     queryLogFile: false
 
     # Use to set global sample_limit for Prometheus. This act as default SampleLimit for ServiceMonitor or/and PodMonitor.
     # Set to 'false' to disable global sample_limit. or set to a number to override the default value.
+    # @schema type:[boolean, integer, null]
     sampleLimit: false
 
     ## TargetLimit defines a global limit on the number of scraped targets. 0 means no limit.
@@ -5486,28 +6180,33 @@ prometheus:
     ## EnforcedSampleLimit defines global limit on number of scraped samples that will be accepted. This overrides any SampleLimit
     ## set per ServiceMonitor or/and PodMonitor. It is meant to be used by admins to enforce the SampleLimit to keep overall
     ## number of samples/series under the desired limit. Note that if SampleLimit is lower that value will be taken instead.
+    # @schema type:[boolean, integer, null]
     enforcedSampleLimit: false
 
     ## EnforcedTargetLimit defines a global limit on the number of scraped targets. This overrides any TargetLimit set
     ## per ServiceMonitor or/and PodMonitor. It is meant to be used by admins to enforce the TargetLimit to keep the overall
     ## number of targets under the desired limit. Note that if TargetLimit is lower, that value will be taken instead, except
     ## if either value is zero, in which case the non-zero value will be used. If both values are zero, no limit is enforced.
+    # @schema type:[boolean, integer, null]
     enforcedTargetLimit: false
 
 
     ## Per-scrape limit on number of labels that will be accepted for a sample. If more than this number of labels are present
     ## post metric-relabeling, the entire scrape will be treated as failed. 0 means no limit. Only valid in Prometheus versions
     ## 2.27.0 and newer.
+    # @schema type:[boolean, integer, null]
     enforcedLabelLimit: false
 
     ## Per-scrape limit on length of labels name that will be accepted for a sample. If a label name is longer than this number
     ## post metric-relabeling, the entire scrape will be treated as failed. 0 means no limit. Only valid in Prometheus versions
     ## 2.27.0 and newer.
+    # @schema type:[boolean, integer, null]
     enforcedLabelNameLengthLimit: false
 
     ## Per-scrape limit on length of labels value that will be accepted for a sample. If a label value is longer than this
     ## number post metric-relabeling, the entire scrape will be treated as failed. 0 means no limit. Only valid in Prometheus
     ## versions 2.27.0 and newer.
+    # @schema type:[boolean, integer, null]
     enforcedLabelValueLengthLimit: false
 
     ## AllowOverlappingBlocks enables vertical compaction and vertical query merge in Prometheus. This is still experimental
@@ -5524,6 +6223,7 @@ prometheus:
 
     ## Duration in seconds the pod needs to terminate gracefully.
     ## ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
+    # @schema type:[integer, null]
     terminationGracePeriodSeconds: ~
 
     # Required for use in managed kubernetes clusters (such as AWS EKS) with custom CNI (such as calico),
@@ -5534,10 +6234,12 @@ prometheus:
 
     ## Use the host's user namespace for Prometheus pods.
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/user-namespaces/
+    # @schema type:[boolean, null]
     hostUsers: ~
 
     # HostAlias holds the mapping between IP and hostnames that will be injected
     # as an entry in the pod's hosts file.
+    # @schema item:object;itemAdditionalProperties:true
     hostAliases: []
     #  - ip: 10.10.0.100
     #    hostnames:
@@ -5546,6 +6248,7 @@ prometheus:
 
     ## TracingConfig configures tracing in Prometheus.
     ## See https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#prometheustracingconfig
+    # @schema skipProperties:true;additionalProperties:true
     tracingConfig: {}
 
     ## Defines the service discovery role used to discover targets from ServiceMonitor objects and Alertmanager endpoints.
@@ -5554,6 +6257,7 @@ prometheus:
 
     ## EnableServiceLinks indicates whether information about services should be injected into the pod's environment
     ## variables. Uses the operator/Kubernetes default when left unset (~).
+    # @schema type:[boolean, null]
     enableServiceLinks: ~
 
     ## Set the scheduler name to use for the Prometheus pods.
@@ -5573,6 +6277,7 @@ prometheus:
 
     ## Configuration of the Prometheus rules' engine. Changing these triggers a restart of the pods.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.Rules
+    # @schema skipProperties:true;additionalProperties:true
     rules: {}
       # alert:
       #   forOutageTolerance: 1h
@@ -5580,18 +6285,22 @@ prometheus:
       #   resendDelay: 1m
 
     ## RuntimeConfig configures the values for the Prometheus process behavior.
+    # @schema skipProperties:true;additionalProperties:true
     runtime: {}
       # goGC: 75
 
     ## Defines the sharding strategy applied by the operator.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.ShardingStrategy
+    # @schema skipProperties:true;additionalProperties:true
     shardingStrategy: {}
 
     ## Defines the retention policy for the resources of stale shards after a scale-down.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.ShardRetentionPolicy
+    # @schema skipProperties:true;additionalProperties:true
     shardRetentionPolicy: {}
 
     ## List of the protobuf message versions to accept when receiving the remote writes. Example: [V1.0, V2.0].
+    # @schema item:string
     remoteWriteReceiverMessageVersions: []
 
     ## Pod management policy. Kubernetes default is OrderedReady but prometheus-operator default is Parallel.
@@ -5600,12 +6309,14 @@ prometheus:
 
     ## Update strategy for the StatefulSet.
     ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies
+    # @schema skipProperties:true;additionalProperties:true
     updateStrategy: {}
     # type: RollingUpdate
     # rollingUpdate:
     #   maxUnavailable: 1
 
     ## Additional configuration which is not covered by the properties above. (passed through tpl)
+    # @schema skipProperties:true;additionalProperties:true
     additionalConfig: {}
 
     ## Additional configuration which is not covered by the properties above.
@@ -5622,8 +6333,10 @@ prometheus:
 
     ## Set default scrapeProtocols for Prometheus instances
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#scrapeprotocolstring-alias
+    # @schema item:string
     scrapeProtocols: []
 
+  # @schema item:object;itemAdditionalProperties:true
   additionalRulesForClusterRole: []
   #  - apiGroups: [ "" ]
   #    resources:
@@ -5636,6 +6349,7 @@ prometheus:
   ## The map key is used as the name unless an explicit name is set.
   ## Nested lists such as endpoints are replaced when overridden.
   ##
+  # @schema type:[array, object, null];item:[object, null];itemProperties:{"name": {"type": "string"}, "additionalLabels": {"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}, "scrapeClass": {"type": ["string", "null"]}, "sampleLimit": {"type": ["integer", "null"]}, "targetLimit": {"type": ["integer", "null"]}, "labelLimit": {"type": ["integer", "null"]}, "labelNameLengthLimit": {"type": ["integer", "null"]}, "labelValueLengthLimit": {"type": ["integer", "null"]}, "extraScrapeMetrics": {"type": ["boolean", "null"]}, "jobLabel": {"type": ["string", "null"]}, "namespaceSelector": {"type": ["object", "null"], "additionalProperties": true}, "selector": {"type": ["object", "null"], "additionalProperties": true}, "podTargetLabels": {"type": ["array", "null"], "items": {"type": "string"}}, "fallbackScrapeProtocol": {"type": ["string", "null"]}, "attachMetadata": {"type": ["object", "null"], "additionalProperties": true}, "endpoints": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}, "targetLabels": {"type": ["array", "null"], "items": {"type": "string"}}};additionalProperties:{"type": ["object", "null"], "properties": {"name": {"type": ["string", "null"]}, "additionalLabels": {"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}, "scrapeClass": {"type": ["string", "null"]}, "sampleLimit": {"type": ["integer", "null"]}, "targetLimit": {"type": ["integer", "null"]}, "labelLimit": {"type": ["integer", "null"]}, "labelNameLengthLimit": {"type": ["integer", "null"]}, "labelValueLengthLimit": {"type": ["integer", "null"]}, "extraScrapeMetrics": {"type": ["boolean", "null"]}, "jobLabel": {"type": ["string", "null"]}, "namespaceSelector": {"type": ["object", "null"], "additionalProperties": true}, "selector": {"type": ["object", "null"], "additionalProperties": true}, "podTargetLabels": {"type": ["array", "null"], "items": {"type": "string"}}, "fallbackScrapeProtocol": {"type": ["string", "null"]}, "attachMetadata": {"type": ["object", "null"], "additionalProperties": true}, "endpoints": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}, "targetLabels": {"type": ["array", "null"], "items": {"type": "string"}}}, "additionalProperties": false}
   additionalServiceMonitors: null
   ## Map example:
   #   example-service:
@@ -5782,6 +6496,7 @@ prometheus:
   ## The map key is used as the name unless an explicit name is set.
   ## Nested lists such as podMetricsEndpoints are replaced when overridden.
   ##
+  # @schema type:[array, object, null];item:[object, null];itemProperties:{"name": {"type": "string"}, "additionalLabels": {"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}, "scrapeClass": {"type": ["string", "null"]}, "sampleLimit": {"type": ["integer", "null"]}, "targetLimit": {"type": ["integer", "null"]}, "labelLimit": {"type": ["integer", "null"]}, "labelNameLengthLimit": {"type": ["integer", "null"]}, "labelValueLengthLimit": {"type": ["integer", "null"]}, "extraScrapeMetrics": {"type": ["boolean", "null"]}, "jobLabel": {"type": ["string", "null"]}, "namespaceSelector": {"type": ["object", "null"], "additionalProperties": true}, "selector": {"type": ["object", "null"], "additionalProperties": true}, "podTargetLabels": {"type": ["array", "null"], "items": {"type": "string"}}, "fallbackScrapeProtocol": {"type": ["string", "null"]}, "attachMetadata": {"type": ["object", "null"], "additionalProperties": true}, "podMetricsEndpoints": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}};additionalProperties:{"type": ["object", "null"], "properties": {"name": {"type": ["string", "null"]}, "additionalLabels": {"type": ["object", "null"], "additionalProperties": {"type":["string","null"]}}, "scrapeClass": {"type": ["string", "null"]}, "sampleLimit": {"type": ["integer", "null"]}, "targetLimit": {"type": ["integer", "null"]}, "labelLimit": {"type": ["integer", "null"]}, "labelNameLengthLimit": {"type": ["integer", "null"]}, "labelValueLengthLimit": {"type": ["integer", "null"]}, "extraScrapeMetrics": {"type": ["boolean", "null"]}, "jobLabel": {"type": ["string", "null"]}, "namespaceSelector": {"type": ["object", "null"], "additionalProperties": true}, "selector": {"type": ["object", "null"], "additionalProperties": true}, "podTargetLabels": {"type": ["array", "null"], "items": {"type": "string"}}, "fallbackScrapeProtocol": {"type": ["string", "null"]}, "attachMetadata": {"type": ["object", "null"], "additionalProperties": true}, "podMetricsEndpoints": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}}, "additionalProperties": false}
   additionalPodMonitors: null
   ## Map example:
   #   example-pod:
@@ -5866,8 +6581,13 @@ thanosRuler:
   ##
   enabled: false
 
+  ## Override the name of the ThanosRuler resources. Defaults to `<chart name>-thanos-ruler`
+  ##
+  name: ""
+
   ## Annotations for ThanosRuler
   ##
+  # @schema additionalProperties:{"type":["string","null"]}
   annotations: {}
 
   ## Service account for ThanosRuler to use.
@@ -5876,6 +6596,7 @@ thanosRuler:
   serviceAccount:
     create: true
     name: ""
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
     ## The ThanosRuler resource has no automountServiceAccountToken field, so the ThanosRuler Pods
     ## follow this ServiceAccount setting. Thanos Ruler and its config-reloader sidecar do not call
@@ -5886,8 +6607,10 @@ thanosRuler:
   ## Configure pod disruption budgets for ThanosRuler
   ## ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget
   ##
+  # @schema patternProperties:{"^maxUnavailable$": {"type": ["string", "integer", "null"]}}
   podDisruptionBudget:
     enabled: false
+    # @schema type:[string, integer, null]
     minAvailable: 1
     # maxUnavailable: ""
     unhealthyPodEvictionPolicy: AlwaysAllow
@@ -5897,32 +6620,38 @@ thanosRuler:
 
     ingressClassName: ""
 
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
 
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## Hosts must be provided if Ingress is enabled.
     ##
+    # @schema item:string
     hosts: []
       # - thanosruler.domain.com
 
     ## Paths to use for ingress rules - one path should match the thanosruler.routePrefix
     ##
+    # @schema item:string
     paths: []
     # - /
 
     ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
     ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
-    # pathType: ImplementationSpecific
+    pathType: ImplementationSpecific
 
     ## TLS configuration for ThanosRuler Ingress
     ## Secret must be manually created in the namespace
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tls: []
     # - secretName: thanosruler-general-tls
     #   hosts:
     #   - thanosruler.example.com
 
+  # @schema mergeProperties:true
   # -- BETA: Configure the gateway routes for the chart here.
   # More routes can be added by adding a dictionary key like the 'main' route.
   # Be aware that this is an early beta of this feature,
@@ -5940,11 +6669,15 @@ thanosRuler:
       # Valid options are GRPCRoute, HTTPRoute, TCPRoute, TLSRoute, UDPRoute
       kind: HTTPRoute
 
+      # @schema additionalProperties:{"type":["string","null"]}
       annotations: {}
+      # @schema additionalProperties:{"type":["string","null"]}
       labels: {}
 
+      # @schema item:string
       hostnames: []
       # - my-filter.example.com
+      # @schema item:object;itemAdditionalProperties:true
       parentRefs: []
       # - name: acme-gw
 
@@ -5953,21 +6686,25 @@ thanosRuler:
       ## matches, filters and additionalRules will be ignored if this is set to true. Be are
       httpsRedirect: false
 
+      # @schema infer:false;type:array;item:object;itemAdditionalProperties:true
       matches:
         - path:
             type: PathPrefix
             value: /
 
       ## Filters define the filters that are applied to requests that match this rule.
+      # @schema item:object;itemAdditionalProperties:true
       filters: []
 
       ## Timeouts for the generated HTTPRoute backend rule.
       ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      # @schema skipProperties:true;additionalProperties:true
       timeouts: {}
       # request: 120s
       # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
+      # @schema skipProperties:true;additionalProperties:true
       sessionPersistence: {}
       # sessionName: route
       # type: Cookie
@@ -5976,13 +6713,16 @@ thanosRuler:
       #   lifetimeType: Permanent
 
       ## Additional custom rules that can be added to the route
+      # @schema item:object;itemAdditionalProperties:true
       additionalRules: []
 
   ## Configuration for ThanosRuler service
   ##
   service:
     enabled: true
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
     clusterIP: ""
     ipDualStack:
@@ -5992,23 +6732,29 @@ thanosRuler:
 
     ## Port for ThanosRuler Service to listen on
     ##
+    # @schema type:[string, integer, null]
     port: 10902
     ## To be used with a proxy extraContainer port
     ##
+    # @schema type:[string, integer, null]
     targetPort: 10902
     ## Port to expose on each node
     ## Only used if service.type is 'NodePort'
     ##
+    # @schema type:[string, integer, null]
     nodePort: 30905
     ## List of IP addresses at which the Prometheus server service is available
     ## Ref: https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
     ##
 
     ## Additional ports to open for ThanosRuler service
+    # @schema item:object;itemAdditionalProperties:true
     additionalPorts: []
 
+    # @schema item:string
     externalIPs: []
     loadBalancerIP: ""
+    # @schema item:string
     loadBalancerSourceRanges: []
 
     ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
@@ -6032,6 +6778,7 @@ thanosRuler:
 
     ## Additional labels
     ##
+    # @schema additionalProperties:{"type":["string","null"]}
     additionalLabels: {}
 
     ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
@@ -6063,6 +6810,7 @@ thanosRuler:
     ## Requires Prometheus 3.10.0+. The operator ignores this field on older versions.
     ## Overrides prometheus.prometheusSpec.extraScrapeMetrics (the global setting requires Prometheus 2.32.0+).
     ##
+    # @schema type:[boolean, null]
     extraScrapeMetrics: ~
 
     ## proxyUrl: URL of a proxy that should be used for scraping.
@@ -6074,13 +6822,16 @@ thanosRuler:
 
     ## tlsConfig: TLS configuration to use when scraping the endpoint. For example if using istio mTLS.
     ## Of type: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#tlsconfig
+    # @schema skipProperties:true;additionalProperties:true
     tlsConfig: {}
 
+    # @schema type:[string, null]
     bearerTokenFile:
 
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     metricRelabelings: []
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
@@ -6089,6 +6840,7 @@ thanosRuler:
     ## RelabelConfigs to apply to samples before scraping
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
+    # @schema item:object;itemAdditionalProperties:true
     relabelings: []
     # - sourceLabels: [__meta_kubernetes_pod_node_name]
     #   separator: ;
@@ -6099,6 +6851,7 @@ thanosRuler:
 
     ## Additional Endpoints
     ##
+    # @schema item:object;itemProperties:{"port": {"type": ["string", "integer"]}, "path": {"type": "string"}, "interval": {"type": ["string", "null"]}, "proxyUrl": {"type": ["string", "null"]}, "scheme": {"type": ["string", "null"]}, "bearerTokenFile": {"type": ["string", "null"]}, "tlsConfig": {"type": ["object", "null"], "additionalProperties": true}, "metricRelabelings": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}, "relabelings": {"type": ["array", "null"], "items": {"type": "object", "additionalProperties": true}}}
     additionalEndpoints: []
     # - port: oauth-metrics
     #   path: /metrics
@@ -6110,9 +6863,11 @@ thanosRuler:
     ## Standard object's metadata. More info: https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#metadata
     ## Metadata Labels and Annotations gets propagated to the ThanosRuler pods.
     ##
+    # @schema skipProperties:true;additionalProperties:true
     podMetadata: {}
 
     ##
+    # @schema type:[string, null]
     serviceName:
 
     ## Image of ThanosRuler
@@ -6127,6 +6882,7 @@ thanosRuler:
     ## If nil, select own namespace. Namespaces to be selected for ServiceMonitor discovery.
     ## See https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#namespaceselector for usage
     ##
+    # @schema skipProperties:true;additionalProperties:true
     ruleNamespaceSelector: {}
 
     ## If true, a nil or {} value for thanosRuler.thanosRulerSpec.ruleSelector will cause the
@@ -6138,6 +6894,7 @@ thanosRuler:
     ## PrometheusRules to be selected for target discovery.
     ## If {}, select all PrometheusRules
     ##
+    # @schema skipProperties:true;additionalProperties:true
     ruleSelector: {}
     ## Example which select all PrometheusRules resources
     ## with label "prometheus" with values any of "example-rules" or "example-rules-2"
@@ -6178,6 +6935,7 @@ thanosRuler:
     ## Storage is the definition of how storage will be used by the ThanosRuler instances.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/storage.md
     ##
+    # @schema skipProperties:true;additionalProperties:true
     storage: {}
     # volumeClaimTemplate:
     #   spec:
@@ -6192,11 +6950,13 @@ thanosRuler:
     ## Only available with Thanos v0.10.0 and higher. Maps to the alertmanagers.config Thanos Ruler arg.
     alertmanagersConfig:
       # use existing secret, if configured, alertmanagersConfig.secret will not be used
+      # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
       existingSecret: {}
         # name: ""
         # key: ""
       # will render alertmanagersConfig secret data and configure it to be used by Thanos Ruler custom resource, ignored when alertmanagersConfig.existingSecret is set
       # https://thanos.io/tip/components/rule.md/#alertmanager
+      # @schema additionalProperties:true
       secret: {}
         # alertmanagers:
         # - api_version: v2
@@ -6209,12 +6969,18 @@ thanosRuler:
         #   scheme: http
         #   timeout: 10s
 
+    ## The external Query URL the Thanos Ruler will set in the "Source" field of all alerts. Maps to the --alert.query-url flag.
+    ##
+    alertQueryUrl: ""
+
     ## DEPRECATED. Define URLs to send alerts to Alertmanager. For Thanos v0.10.0 and higher, alertmanagersConfig should be used instead.
     ## Note: this field will be ignored if alertmanagersConfig is specified. Maps to the alertmanagers.url Thanos Ruler arg.
-    # alertmanagersUrl:
+    # @schema item:string
+    alertmanagersUrl: []
 
     ## The external URL the Thanos Ruler instances will be available under. This is necessary to generate correct URLs. This is necessary if Thanos Ruler is not served from root of a DNS name. string false
     ##
+    # @schema type:[string, null]
     externalPrefix:
 
     ## If true, http://{{ template "kube-prometheus-stack.thanosRuler.name" . }}.{{ template "kube-prometheus-stack.namespace" . }}:{{ .Values.thanosRuler.service.port }}
@@ -6229,11 +6995,13 @@ thanosRuler:
     ## ObjectStorageConfig configures object storage in Thanos
     objectStorageConfig:
       # use existing secret, if configured, objectStorageConfig.secret will not be used
+      # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
       existingSecret: {}
         # name: ""
         # key: ""
       # will render objectStorageConfig secret data and configure it to be used by Thanos Ruler custom resource, ignored when objectStorageConfig.existingSecret is set
       # https://thanos.io/tip/thanos/storage.md/#s3
+      # @schema additionalProperties:true
       secret: {}
         # type: S3
         # config:
@@ -6245,21 +7013,25 @@ thanosRuler:
 
     ## Labels by name to drop before sending to alertmanager
     ## Maps to the --alert.label-drop flag of thanos ruler.
+    # @schema item:string
     alertDropLabels: []
 
     ## QueryEndpoints defines Thanos querier endpoints from which to query metrics.
     ## Maps to the --query flag of thanos ruler.
+    # @schema item:string
     queryEndpoints: []
 
     ## Define configuration for connecting to thanos query instances. If this is defined, the queryEndpoints field will be ignored.
     ## Maps to the query.config CLI argument. Only available with thanos v0.11.0 and higher.
     queryConfig:
       # use existing secret, if configured, queryConfig.secret will not be used
+      # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
       existingSecret: {}
         # name: ""
         # key: ""
       # render queryConfig secret data and configure it to be used by Thanos Ruler custom resource, ignored when queryConfig.existingSecret is set
       # https://thanos.io/tip/components/rule.md/#query-api
+      # @schema additionalProperties:true;type:[object, array, null]
       secret: {}
         # - http_config:
         #     basic_auth:
@@ -6273,6 +7045,7 @@ thanosRuler:
     ## Labels configure the external label pairs to ThanosRuler. A default replica
     ## label `thanos_ruler_replica` will be always added as a label with the value
     ## of the pod's name and it will be dropped in the alerts.
+    # @schema additionalProperties:{"type":["string","null"]}
     labels: {}
 
     ## If set to true all actions on the underlying managed objects are not going to be performed, except for delete actions.
@@ -6282,6 +7055,7 @@ thanosRuler:
     ## Allows setting additional arguments for the ThanosRuler container
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#thanosruler
     ##
+    # @schema item:object;itemAdditionalProperties:true
     additionalArgs: []
       # - name: remote-write.config
       #   value: |-
@@ -6293,12 +7067,14 @@ thanosRuler:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
+    # @schema skipProperties:true;additionalProperties:true
     nodeSelector:
       kubernetes.io/os: linux
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     resources: {}
     # requests:
     #   memory: 400Mi
@@ -6318,6 +7094,7 @@ thanosRuler:
     ## Assign custom affinity rules to the thanosRuler instance
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     affinity: {}
     # nodeAffinity:
     #   requiredDuringSchedulingIgnoredDuringExecution:
@@ -6332,6 +7109,7 @@ thanosRuler:
     ## If specified, the pod's tolerations.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     tolerations: []
     # - key: "key"
     #   operator: "Equal"
@@ -6341,6 +7119,7 @@ thanosRuler:
     ## If specified, the pod's topology spread constraints.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
     ##
+    # @schema item:object;itemAdditionalProperties:true
     topologySpreadConstraints: []
     # - maxSkew: 1
     #   topologyKey: topology.kubernetes.io/zone
@@ -6353,6 +7132,7 @@ thanosRuler:
     ## This defaults to non root user with uid 1000 and gid 2000. *v1.PodSecurityContext  false
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
     ##
+    # @schema skipProperties:true;additionalProperties:true
     securityContext:
       runAsGroup: 2000
       runAsNonRoot: true
@@ -6363,6 +7143,7 @@ thanosRuler:
 
     ## Use the host's user namespace for ThanosRuler pods.
     ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/user-namespaces/
+    # @schema type:[boolean, null]
     hostUsers: ~
 
     ## ListenLocal makes the ThanosRuler server listen on loopback, so that it does not bind against the Pod IP.
@@ -6372,23 +7153,28 @@ thanosRuler:
 
     ## Containers allows injecting additional containers. This is meant to allow adding an authentication proxy to an ThanosRuler pod.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     containers: []
 
     ## Additional environment variables to set on the ThanosRuler container.
     ## This is rendered through the Prometheus Operator strategic merge patch.
     ##
+    # @schema item:object;itemAdditionalProperties:true
     extraEnv: []
     # - name: EXAMPLE
     #   value: test
 
     # Additional volumes on the output StatefulSet definition.
+    # @schema item:object;itemAdditionalProperties:true
     volumes: []
 
     # Additional VolumeMounts on the output StatefulSet definition.
+    # @schema item:object;itemAdditionalProperties:true
     volumeMounts: []
 
     ## InitContainers allows injecting additional initContainers. This is meant to allow doing some changes
     ## (permissions, dir tree) on mounted volumes before starting prometheus
+    # @schema item:object;itemAdditionalProperties:true
     initContainers: []
 
     ## Priority class assigned to the Pods
@@ -6405,10 +7191,12 @@ thanosRuler:
 
     ## Duration in seconds the pod needs to terminate gracefully.
     ## ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
+    # @schema type:[integer, null]
     terminationGracePeriodSeconds: ~
 
     ## WebTLSConfig defines the TLS parameters for HTTPS
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#thanosrulerwebspec
+    # @schema skipProperties:true;additionalProperties:true
     web: {}
 
     ## Pod management policy. Kubernetes default is OrderedReady but prometheus-operator default is Parallel.
@@ -6417,6 +7205,7 @@ thanosRuler:
 
     ## Update strategy for the StatefulSet.
     ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies
+    # @schema skipProperties:true;additionalProperties:true
     updateStrategy: {}
     # type: RollingUpdate
     # rollingUpdate:
@@ -6429,17 +7218,21 @@ thanosRuler:
     imagePullPolicy: ""
 
     ## EnableFeatures API enables access to Thanos Ruler disabled features.
+    # @schema item:string
     enableFeatures: []
 
     ## EnableServiceLinks indicates whether information about services should be injected into the
     ## pod's environment variables. Uses the operator/Kubernetes default when left unset (~).
+    # @schema type:[boolean, null]
     enableServiceLinks: ~
 
     ## Minimum number of seconds for which a newly created pod should be ready without any of its
     ## containers crashing/restarting for it to be considered available.
+    # @schema type:[integer, null]
     minReadySeconds: ~
 
     ## Defines the DNS configuration for the pods.
+    # @schema skipProperties:true;additionalProperties:true
     dnsConfig: {}
       # nameservers:
       #   - 1.2.3.4
@@ -6454,6 +7247,7 @@ thanosRuler:
 
     ## Pods' hostAliases configuration
     ## ref: https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+    # @schema item:object;itemAdditionalProperties:true
     hostAliases: []
     #  - ip: 10.10.0.100
     #    hostnames:
@@ -6461,15 +7255,18 @@ thanosRuler:
 
     ## Defines the list of remote write configurations. When not empty, the Thanos Ruler operates in stateless mode.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.RemoteWriteSpec
+    # @schema item:object;itemAdditionalProperties:true
     remoteWrite: []
 
     ## Configures tracing for Thanos Ruler. Maps to the tracing.config CLI argument.
     tracingConfig:
       # use existing secret, if configured, tracingConfig.secret will not be used
+      # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
       existingSecret: {}
         # name: ""
         # key: ""
       # render tracingConfig secret data and configure it to be used by Thanos Ruler custom resource, ignored when tracingConfig.existingSecret is set
+      # @schema additionalProperties:true
       secret: {}
 
     ## Path to a tracing configuration file on disk (e.g. mounted through a volume). Takes precedence over tracingConfig.
@@ -6478,10 +7275,12 @@ thanosRuler:
     ## Configures alert relabeling for Thanos Ruler. Maps to the alert.relabel-config CLI argument.
     alertRelabelConfigs:
       # use existing secret, if configured, alertRelabelConfigs.secret will not be used
+      # @schema patternProperties:{"^name$": {"type": ["string", "null"]}, "^key$": {"type": ["string", "null"]}}
       existingSecret: {}
         # name: ""
         # key: ""
       # render alertRelabelConfigs secret data and configure it to be used by Thanos Ruler custom resource, ignored when alertRelabelConfigs.existingSecret is set
+      # @schema additionalProperties:true;type:[object, array, null]
       secret: {}
 
     ## Path to an alert relabel configuration file on disk. Takes precedence over alertRelabelConfigs.
@@ -6489,12 +7288,14 @@ thanosRuler:
 
     ## Configures the gRPC server TLS for Thanos Ruler.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.TLSConfig
+    # @schema skipProperties:true;additionalProperties:true
     grpcServerTlsConfig: {}
 
     ## Path to an object storage configuration file on disk. Takes precedence over objectStorageConfig.
     objectStorageConfigFile: ""
 
     ## Number of concurrent rule evaluations.
+    # @schema type:[integer, null]
     ruleConcurrentEval: ~
 
     ## Maximum time to tolerate outage for restoring "for" state of alert.
@@ -6516,9 +7317,11 @@ thanosRuler:
 
     ## List of references to PrometheusRule objects to be excluded from enforcement (requires enforcedNamespaceLabel).
     ## Can be a list of objects, or a string that is passed through tpl.
+    # @schema type:[array, string, null]
     excludedFromEnforcement: []
 
     ## Additional configuration which is not covered by the properties above. (passed through tpl)
+    # @schema skipProperties:true;additionalProperties:true
     additionalConfig: {}
 
     ## Additional configuration which is not covered by the properties above.
@@ -6529,8 +7332,10 @@ thanosRuler:
   ## (use it for example to store hashed basic auth credentials)
   extraSecret:
     ## if not set, name will be auto generated
-    # name: ""
+    name: ""
+    # @schema additionalProperties:{"type":["string","null"]}
     annotations: {}
+    # @schema additionalProperties:{"type":["string","null"]}
     data: {}
   #   auth: |
   #     foo:$apr1$OFG3Xybp$ckL0FHDAkoXYIlH9.cysT0
@@ -6543,6 +7348,7 @@ cleanPrometheusOperatorObjectNames: false
 ## Extra manifests to deploy.  Can be of type dict or list.
 ## If dict, keys are ignored and only values are used.
 ## Items contained within extraObjects can be defined as dict or string and are passed through tpl.
+# @schema type:[array, object, null];additionalProperties:true
 extraManifests: null
   # - apiVersion: v1
   #   kind: ConfigMap
