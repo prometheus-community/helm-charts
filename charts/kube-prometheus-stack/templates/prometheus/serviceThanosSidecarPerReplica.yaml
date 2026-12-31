@@ -1,0 +1,51 @@
+{{- if and .Values.prometheus.enabled .Values.prometheus.thanosServicePerReplica.enabled }}
+{{- $count := .Values.prometheus.prometheusSpec.replicas | int -}}
+{{- $serviceValues := .Values.prometheus.thanosServicePerReplica -}}
+{{- range $i := until $count }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kube-prometheus-stack.fullname" $ }}-thanos-discovery-{{ $i }}
+  namespace: {{ include "kube-prometheus-stack.namespace" $ }}
+  labels:
+    {{- /* Must differ from the thanosService label, otherwise thanosServiceMonitor scrapes every sidecar twice */}}
+    app: {{ include "kube-prometheus-stack.name" $ }}-thanos-discovery-per-replica
+    {{- include "kube-prometheus-stack.labels" $ | nindent 4 }}
+    {{- with $serviceValues.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $serviceValues.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $serviceValues.type }}
+  {{- with $serviceValues.clusterIP }}
+  clusterIP: {{ . }}
+  {{- end }}
+  {{- if $serviceValues.ipDualStack.enabled }}
+  ipFamilies:
+    {{- toYaml $serviceValues.ipDualStack.ipFamilies | nindent 4 }}
+  ipFamilyPolicy: {{ $serviceValues.ipDualStack.ipFamilyPolicy }}
+  {{- end }}
+  {{- with $serviceValues.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if ne $serviceValues.type "ClusterIP" }}
+  externalTrafficPolicy: {{ $serviceValues.externalTrafficPolicy }}
+  {{- end }}
+  ports:
+    - name: {{ $serviceValues.portName }}
+      port: {{ $serviceValues.port }}
+      targetPort: {{ $serviceValues.targetPort }}
+    - name: {{ $serviceValues.httpPortName }}
+      port: {{ $serviceValues.httpPort }}
+      targetPort: {{ $serviceValues.targetHttpPort }}
+  selector:
+    app.kubernetes.io/name: prometheus
+    operator.prometheus.io/name: {{ include "kube-prometheus-stack.prometheus.crname" $ }}
+    statefulset.kubernetes.io/pod-name: prometheus-{{ include "kube-prometheus-stack.prometheus.crname" $ }}-{{ $i }}
+{{- end }}
+{{- end }}
