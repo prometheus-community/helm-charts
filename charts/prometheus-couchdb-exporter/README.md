@@ -6,6 +6,7 @@ This chart bootstraps a [CouchDB Exporter](https://github.com/gesellix/couchdb-p
 
 ## Prerequisites
 
+- Kubernetes 1.25+
 - Helm 3.7+
 
 Helm v2 was no longer supported from chart version 1.0.0.
@@ -46,6 +47,14 @@ helm upgrade [RELEASE_NAME] [CHART] --install
 ```
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
+
+#### To 2.0.0
+
+The minimum Kubernetes version is now 1.25.
+
+The PodSecurityPolicy, and the Role and RoleBinding that only allowed its use, are removed together with the `rbac.create` and `rbac.pspEnabled` values.
+
+`ingress.enabled` now creates a `networking.k8s.io/v1` Ingress. Before, it had no effect on Kubernetes 1.22 and later. If you have it set, check your `ingress` values before you upgrade. The new `ingress.className` and `ingress.pathType` values set the IngressClass and the path type.
 
 #### To 1.0.0
 
