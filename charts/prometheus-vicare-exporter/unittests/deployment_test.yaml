@@ -135,22 +135,14 @@ tests:
           path: spec.template.spec.containers[0].ports[0].containerPort
           value: 9200
 
-  - it: prefixes the metrics with vicare_ by default
-    template: deployment.yaml
-    asserts:
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content: {name: VICARE_METRIC_PREFIX, value: "true"}
-
-  - it: keeps the metric names of the exporter without the prefix
+  - it: doesn't pass the obsolete metric prefix, also when the old value is still set
     template: deployment.yaml
     set:
       config:
         metricPrefix: false
     asserts:
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content: {name: VICARE_METRIC_PREFIX, value: "false"}
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "VICARE_METRIC_PREFIX")]
 
   - it: renders the name mappings sorted by ID
     template: deployment.yaml
