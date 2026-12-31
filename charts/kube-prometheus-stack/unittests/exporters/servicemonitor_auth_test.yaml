@@ -48,11 +48,16 @@ tests:
 
   - it: should not send the prometheus service account token over http
     templates:
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
       - exporters/kube-etcd/servicemonitor.yaml
       - exporters/kube-proxy/servicemonitor.yaml
       - exporters/core-dns/servicemonitor.yaml
       - exporters/kube-dns/servicemonitor.yaml
     set:
+      kubeControllerManager.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.resource.enabled: true
       kubeEtcd.serviceMonitor.scheme: http
       kubeProxy.serviceMonitor.https: false
     asserts:
@@ -63,14 +68,24 @@ tests:
       - template: exporters/kube-dns/servicemonitor.yaml
         notExists:
           path: spec.endpoints[1].authorization
+      - template: exporters/kube-scheduler/servicemonitor.yaml
+        notExists:
+          path: spec.endpoints[1].authorization
 
   - it: should render user supplied authorization credentials over http
     templates:
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
       - exporters/kube-etcd/servicemonitor.yaml
       - exporters/kube-proxy/servicemonitor.yaml
       - exporters/core-dns/servicemonitor.yaml
       - exporters/kube-dns/servicemonitor.yaml
     set:
+      kubeControllerManager.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.resource.enabled: true
+      kubeControllerManager.serviceMonitor.authorization.credentials.name: my-secret
+      kubeScheduler.serviceMonitor.authorization.credentials.name: my-secret
       kubeEtcd.serviceMonitor.scheme: http
       kubeProxy.serviceMonitor.https: false
       # only the name is overridden, type and key come from the defaults
