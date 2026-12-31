@@ -14,24 +14,16 @@ jobs:
     name: Renovate Post Run
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      actions: write # approve the workflow runs for the new commit
+      contents: write # create the commit
     if: github.event.pull_request.user.login  == 'renovate[bot]'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The commit goes on top of the branch, not of the merge with main.
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: 'false'
-
-      # Using a GitHub App token, because GitHub Actions doesn't run on commits from github-actions bot
-      # Used App:
-      # https://github.com/organizations/prometheus-community/settings/apps/helm-charts-renovate-helper.
-      # Ref: https://github.com/prometheus-community/helm-charts/issues/5213.
-      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        id: app-token
-        with:
-          app-id: 1179738
-          private-key: ${{ secrets.APP_RENOVATE_HELPER_PRIVATE_KEY }}
-          permission-contents: write
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -62,10 +54,12 @@ jobs:
           fi
 
       - name: Commit changes
+        id: commit
         if: steps.list-changed.outputs.changed == 'true'
         env:
           CHART: ${{ steps.list-changed.outputs.changed_list }}
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GITHUB_HEAD_REF: ${{ github.head_ref }}
         #language=bash
         run: |
@@ -117,12 +111,13 @@ jobs:
           jq -n --arg repo "$GITHUB_REPOSITORY" \
                 --arg branch "$GITHUB_HEAD_REF" \
                 --arg message "post upgrade changes from renovate" \
-                --arg expectedOid "$GITHUB_SHA" \
+                --arg expectedOid "$HEAD_SHA" \
                 --slurpfile fileChanges "$FILE_CHANGES_JSON_FILE" \
                 '{
                   query: "mutation ($input: CreateCommitOnBranchInput!) {
                     createCommitOnBranch(input: $input) { 
                       commit { 
+                        oid
                         url 
                       } 
                     } 
@@ -141,9 +136,50 @@ jobs:
                 }' > "$JSON_PAYLOAD_FILE"
           
           # Call GitHub API
-          curl https://api.github.com/graphql -f \
+          # GraphQL reports errors with HTTP status 200, so check for the new commit.
+          RESPONSE=$(curl https://api.github.com/graphql -f \
                -sSf -H "Authorization: Bearer $GITHUB_TOKEN" \
-               --data "@$JSON_PAYLOAD_FILE"
+               --data "@$JSON_PAYLOAD_FILE")
+          echo "$RESPONSE"
+          COMMIT_SHA=$(jq -er '.data.createCommitOnBranch.commit.oid' <<< "$RESPONSE")
+          echo "sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
           
           # Clean up temporary files
           rm "$FILE_CHANGES_JSON_FILE" "$JSON_PAYLOAD_FILE"
+
+      # The pull request runs for a commit created with GITHUB_TOKEN wait for approval.
+      # A workflow_dispatch is no alternative, because CI needs the pull request context.
+      # Ref: https://docs.github.com/en/actions/concepts/security/github_token
+      - name: Approve the workflow runs for the new commit
+        if: steps.commit.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+        #language=bash
+        run: |
+          approve() {
+            local run_id
+            # The runs show up a few seconds after the commit.
+            for _ in {1..12}; do
+              run_id=$(gh api "repos/$GH_REPO/actions/workflows/$1/runs?head_sha=$COMMIT_SHA&event=pull_request" \
+                --jq '[.workflow_runs[] | select(.conclusion == "action_required")][0].id // empty') || run_id=""
+              if [[ -n "$run_id" ]]; then
+                gh api --method POST "repos/$GH_REPO/actions/runs/$run_id/approve" --silent
+                return
+              fi
+              sleep 5
+            done
+            return 1
+          }
+
+          failed=0
+          for workflow in ci.yaml pull-request.yaml renovate-custom-hooks.yaml; do
+            if approve "$workflow"; then
+              echo "Approved $workflow"
+            else
+              echo "::error::Could not approve $workflow. Approve it in the pull request."
+              failed=1
+            fi
+          done
+          exit "$failed"
