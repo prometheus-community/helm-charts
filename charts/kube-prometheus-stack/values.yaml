@@ -1525,6 +1525,7 @@ grafana:
   defaultDashboardsEditable: true
 
   ## Default interval for Grafana dashboards
+  ## Dashboards whose panels use an interval variable (e.g. $interval) keep it
   ##
   defaultDashboardsInterval: 1m
 
@@ -5240,12 +5241,22 @@ prometheus:
     ## appended, the user is responsible to make sure it is valid. Note that using this feature may expose the possibility
     ## to break upgrades of Prometheus. It is advised to review Prometheus release notes to ensure that no incompatible
     ## scrape configs are going to break Prometheus after the upgrade.
-    ## AdditionalScrapeConfigs can be defined as a list or as a templated string.
+    ## AdditionalScrapeConfigs can be a list, a templated string or a map.
+    ## Use a map to merge jobs and their fields across values files. Nested lists are replaced.
+    ## Jobs are rendered in key order. An omitted, null, or empty job_name defaults to the map key.
+    ## Set job_name to null to clear an inherited name, or set the entire job to null to remove it.
+    ##
+    additionalScrapeConfigs: null
+    # additionalScrapeConfigs:
+    #   api:
+    #     scrape_interval: 30s
+    #     static_configs:
+    #       - targets: ["api:8080"]
     ##
     ## The scrape configuration example below will find master nodes, provided they have the name .*mst.*, relabel the
     ## port to 2379 and allow etcd scraping provided it is running on all Kubernetes master nodes
     ##
-    additionalScrapeConfigs: []
+    # additionalScrapeConfigs:
     # - job_name: kube-etcd
     #   kubernetes_sd_configs:
     #     - role: node
@@ -5430,8 +5441,11 @@ prometheus:
     portName: "http-web"
 
     ## ArbitraryFSAccessThroughSMs configures whether configuration based on a service monitor can access arbitrary files
-    ## on the file system of the Prometheus container e.g. bearer token files.
-    arbitraryFSAccessThroughSMs: false
+    ## on the file system of the Prometheus container e.g. bearer token files or certificate files.
+    ## Default is to allow access.
+    arbitraryFSAccessThroughSMs: {}
+    ## Set the following value to restrict arbitrary file access
+    # deny: true
 
     ## OverrideHonorLabels if set to true overrides all user configured honor_labels. If HonorLabels is set in ServiceMonitor
     ## or PodMonitor to true, this overrides honor_labels to false.
