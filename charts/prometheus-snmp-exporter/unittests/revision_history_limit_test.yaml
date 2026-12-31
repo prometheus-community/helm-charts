@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test revisionHistoryLimit
+release:
+  name: r
+tests:
+  - it: should not set revisionHistoryLimit by default
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.revisionHistoryLimit
+
+  - it: should render revisionHistoryLimit when set to 0
+    template: deployment.yaml
+    set:
+      revisionHistoryLimit: 0
+    asserts:
+      - equal:
+          path: spec.revisionHistoryLimit
+          value: 0
+
+  - it: should render revisionHistoryLimit when set to 3
+    template: deployment.yaml
+    set:
+      revisionHistoryLimit: 3
+    asserts:
+      - equal:
+          path: spec.revisionHistoryLimit
+          value: 3
+
+  - it: should render revisionHistoryLimit 0 on a DaemonSet
+    template: daemonset.yaml
+    set:
+      kind: DaemonSet
+      revisionHistoryLimit: 0
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: spec.revisionHistoryLimit
+          value: 0
