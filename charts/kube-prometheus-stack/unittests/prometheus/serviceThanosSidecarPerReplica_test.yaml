@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test Thanos sidecar Service per replica
+templates:
+  - prometheus/serviceThanosSidecarPerReplica.yaml
+tests:
+  - it: should be empty by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should be empty if prometheus is not enabled
+    set:
+      prometheus.enabled: false
+      prometheus.thanosServicePerReplica.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should render one Service per replica, each selecting its own pod
+    set:
+      prometheus.prometheusSpec.replicas: 2
+      prometheus.thanosServicePerReplica.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: Service
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - notExists:
+          path: spec.clusterIP
+      - notExists:
+          path: spec.externalTrafficPolicy
+      - equal:
+          path: spec.ports
+          value:
+            - name: grpc
+              port: 10901
+              targetPort: grpc
+            - name: http
+              port: 10902
+              targetPort: http
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-kube-promethe-thanos-discovery-0
+        documentIndex: 0
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: prometheus
+            operator.prometheus.io/name: RELEASE-NAME-kube-promethe-prometheus
+            statefulset.kubernetes.io/pod-name: prometheus-RELEASE-NAME-kube-promethe-prometheus-0
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-kube-promethe-thanos-discovery-1
+        documentIndex: 1
+      - equal:
+          path: spec.selector["statefulset.kubernetes.io/pod-name"]
+          value: prometheus-RELEASE-NAME-kube-promethe-prometheus-1
+        documentIndex: 1
+
+  - it: should not use the app label selected by thanosServiceMonitor
+    set:
+      prometheus.thanosServicePerReplica.enabled: true
+    asserts:
+      - equal:
+          path: metadata.labels.app
+          value: kube-prometheus-stack-thanos-discovery-per-replica
+
+  - it: should render labels, annotations and a headless Service when set
+    set:
+      prometheus.thanosServicePerReplica:
+        enabled: true
+        clusterIP: None
+        labels:
+          foo: bar
+        annotations:
+          example.com/key: value
+    asserts:
+      - equal:
+          path: spec.clusterIP
+          value: None
+      - equal:
+          path: metadata.labels.foo
+          value: bar
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/key: value
+
+  - it: should render LoadBalancer and dual stack settings when set
+    set:
+      prometheus.thanosServicePerReplica:
+        enabled: true
+        type: LoadBalancer
+        externalTrafficPolicy: Local
+        loadBalancerSourceRanges:
+          - 10.0.0.0/8
+        ipDualStack:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.type
+          value: LoadBalancer
+      - equal:
+          path: spec.externalTrafficPolicy
+          value: Local
+      - equal:
+          path: spec.loadBalancerSourceRanges
+          value:
+            - 10.0.0.0/8
+      - equal:
+          path: spec.ipFamilies
+          value:
+            - IPv6
+            - IPv4
+      - equal:
+          path: spec.ipFamilyPolicy
+          value: PreferDualStack

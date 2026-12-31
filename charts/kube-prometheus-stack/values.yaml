@@ -4111,6 +4111,51 @@ prometheus:
     nodePort: 30901
     httpNodePort: 30902
 
+  ## Configuration for creating a separate Thanos sidecar Service for each statefulset Prometheus replica
+  ## Use this to give each sidecar its own stable endpoint, e.g. when a Thanos Query outside the cluster
+  ## reaches the sidecars through a gateway. For discovery inside the cluster, thanosService is enough.
+  ## Services are named ${kube-prometheus-stack.fullname}-thanos-discovery-${replicaNumber}
+  ##
+  thanosServicePerReplica:
+    enabled: false
+    annotations: {}
+    labels: {}
+
+    ## gRPC port config
+    portName: grpc
+    port: 10901
+    targetPort: "grpc"
+
+    ## HTTP port config (for metrics)
+    httpPortName: http
+    httpPort: 10902
+    targetHttpPort: "http"
+
+    ## ClusterIP to assign
+    ## Set to "None" to create headless services
+    ##
+    clusterIP: ""
+
+    ## Loadbalancer source IP ranges
+    ## Only used if thanosServicePerReplica.type is "LoadBalancer"
+    loadBalancerSourceRanges: []
+
+    ## Denotes if this Service desires to route external traffic to node-local or cluster-wide endpoints
+    ##
+    externalTrafficPolicy: Cluster
+
+    ## Service type
+    ## Node ports are assigned by Kubernetes, as replicas cannot share a fixed one
+    ##
+    type: ClusterIP
+
+    ## Service dual stack
+    ##
+    ipDualStack:
+      enabled: false
+      ipFamilies: ["IPv6", "IPv4"]
+      ipFamilyPolicy: "PreferDualStack"
+
   # ServiceMonitor to scrape Sidecar metrics
   # Needs thanosService to be enabled as well
   thanosServiceMonitor:
