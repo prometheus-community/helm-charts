@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: daemonset root filesystem mount
+templates:
+  - daemonset.yaml
+tests:
+  - it: mounts / with HostToContainer propagation by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: root
+            mountPath: /host/root
+            mountPropagation: HostToContainer
+            readOnly: true
+
+  - it: omits mountPropagation when it is set to an empty string (README troubleshooting)
+    set:
+      hostRootFsMount:
+        enabled: true
+        mountPropagation: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: root
+            mountPath: /host/root
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --path.rootfs=/host/root
