@@ -23,3 +23,48 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.timeoutSeconds
           value: 2
+
+  - it: should probe 127.0.0.1 through the proxy port with kube-rbac-proxy on the host network
+    set:
+      kubeRBACProxy.enabled: true
+      hostNetwork: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value:
+            host: 127.0.0.1
+            httpHeaders: null
+            path: /
+            port: 8100
+            scheme: HTTP
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.host
+          value: 127.0.0.1
+
+  - it: should probe the kube-rbac-proxy health endpoint with kube-rbac-proxy on the pod network
+    set:
+      kubeRBACProxy.enabled: true
+      hostNetwork: false
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value:
+            path: healthz
+            port: 8888
+            scheme: HTTPS
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value:
+            path: healthz
+            port: 8888
+            scheme: HTTPS
+
+  - it: should not set a probe host without kube-rbac-proxy
+    set:
+      hostNetwork: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.host
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.port
+          value: metrics
