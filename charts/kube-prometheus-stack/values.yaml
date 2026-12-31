@@ -1969,6 +1969,7 @@ kubelet:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## No credentials are sent when `https` is false.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -2257,6 +2258,8 @@ kubeControllerManager:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## The default token Secret below is not sent when scraping over http (`https: false`), as that would expose the
+    ## token in clear text. Credentials from any other Secret are still sent.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -2400,6 +2403,8 @@ coreDns:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## CoreDNS is scraped over http, so the default token Secret below is not sent, as that would expose the
+    ## token in clear text. Credentials from any other Secret are still sent.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -2520,6 +2525,8 @@ kubeDns:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## kube-dns is scraped over http, so the default token Secret below is not sent, as that would expose the
+    ## token in clear text. Credentials from any other Secret are still sent.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -2663,6 +2670,8 @@ kubeEtcd:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## The default token Secret below is only sent when `scheme` is https, as it would otherwise expose the
+    ## token in clear text. Credentials from any other Secret are still sent.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -2761,6 +2770,8 @@ kubeScheduler:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## The default token Secret below is not sent when scraping over http (`https: false`), as that would expose the
+    ## token in clear text. Credentials from any other Secret are still sent.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -2957,6 +2968,8 @@ kubeProxy:
     ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
     ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
     ## authentication.
+    ## The default token Secret below is only sent when `https` is true, as it would otherwise expose the
+    ## token in clear text. Credentials from any other Secret are still sent.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
     authorization:
@@ -4047,6 +4060,9 @@ prometheus:
   ## When enabled, the class is appended to `prometheusSpec.scrapeClasses` and each control-plane
   ## ServiceMonitor selects it in place of its `serviceMonitor.authorization`. A ServiceMonitor whose `serviceMonitor.scrapeClass` names a
   ## different class keeps its own `authorization`.
+  ## Components scraped over http (coreDns, kubeDns, by default kubeEtcd and kubeProxy, and any other component
+  ## with `https: false`) select a second class instead, named `<name>-http`. It has the same settings but no `authorization`, so that the token
+  ## is not sent in clear text.
   ## The default authorization reads the Prometheus pod's projected service account token, which the
   ## kubelet rotates, so no long-lived token is needed; set `serviceAccount.createTokenSecret` to false
   ## once every control-plane component uses this class.
@@ -5424,8 +5440,11 @@ prometheus:
     portName: "http-web"
 
     ## ArbitraryFSAccessThroughSMs configures whether configuration based on a service monitor can access arbitrary files
-    ## on the file system of the Prometheus container e.g. bearer token files.
-    arbitraryFSAccessThroughSMs: false
+    ## on the file system of the Prometheus container e.g. bearer token files or certificate files.
+    ## Default is to allow access.
+    arbitraryFSAccessThroughSMs: {}
+    ## Set the following value to restrict arbitrary file access
+    # deny: true
 
     ## OverrideHonorLabels if set to true overrides all user configured honor_labels. If HonorLabels is set in ServiceMonitor
     ## or PodMonitor to true, this overrides honor_labels to false.
