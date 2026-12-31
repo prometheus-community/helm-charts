@@ -1,0 +1,19 @@
+The exporter polls the Google Health API every {{ .Values.config.pollInterval }} and serves the last result on /metrics.
+
+1. Show the metrics:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "prometheus-google-health-exporter.fullname" . }} {{ .Values.service.port }}
+  curl -s http://127.0.0.1:{{ .Values.service.port }}/metrics | grep "^google_health"
+
+2. Check the login: google_health_query_success is 1 for each data type that the last poll read.
+   A 0 means the poll failed, the exporter logs the error from the API, e.g. invalid_grant for an
+   expired refresh token:
+
+  kubectl --namespace {{ .Release.Namespace }} logs deployment/{{ include "prometheus-google-health-exporter.fullname" . }}
+
+/metrics has no authentication and serves health data: keep the service internal and don't
+expose it with an Ingress or a Gateway route.
+{{- if not .Values.serviceMonitor.enabled }}
+
+To let the Prometheus Operator scrape the exporter, set serviceMonitor.enabled=true.
+{{- end }}

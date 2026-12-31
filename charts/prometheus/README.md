@@ -454,7 +454,7 @@ serverFiles:
 ```
 
 ```console
-helm install [RELEASE_NAME] oci://ghcr.io/prometheus-community/charts/prom-label-proxy -f values.yaml -f service1-alert.yaml -f service2-alert.yaml
+helm install [RELEASE_NAME] oci://ghcr.io/prometheus-community/charts/prometheus -f values.yaml -f service1-alert.yaml -f service2-alert.yaml
 ```
 
 ### RBAC Configuration

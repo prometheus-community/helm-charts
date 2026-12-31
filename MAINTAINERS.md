@@ -54,6 +54,10 @@
 - mattiasgees (<mattias.gees@jetstack.io> / @mattiasgees)
 - steven-sheehy (<> / @steven-sheehy)
 
+### prometheus-anker-solix-exporter
+
+- monotek (<monotek23@gmail.com> / @monotek)
+
 ### prometheus-blackbox-exporter
 
 - desaintmartin (<cedric@desaintmartin.fr> / @desaintmartin)
@@ -93,6 +97,10 @@
 ### prometheus-fastly-exporter
 
 - arslanbekov (<arslanbekov@gmail.com> / @arslanbekov)
+
+### prometheus-google-health-exporter
+
+- monotek (<monotek23@gmail.com> / @monotek)
 
 ### prometheus-ipmi-exporter
 
@@ -217,11 +225,16 @@
 
 ### prometheus-systemd-exporter
 
-- maxime1907 (<19607336+maxime1907@users.noreply.github.com> / @maxime1907)
+- arthlr (<46853649+arthlr@users.noreply.github.com> / @arthlr)
+- maximee-leroyy (<19607336+maximee-leroyy@users.noreply.github.com> / @maximee-leroyy)
 
 ### prometheus-to-sd
 
 - acondrat (<arcadie.condrat@gmail.com> / @acondrat)
+
+### prometheus-vicare-exporter
+
+- monotek (<monotek23@gmail.com> / @monotek)
 
 ### prometheus-windows-exporter
 

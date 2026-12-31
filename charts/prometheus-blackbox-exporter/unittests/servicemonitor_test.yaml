@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test servicemonitor honorTimestamps
+templates:
+  - servicemonitor.yaml
+set:
+  serviceMonitor:
+    enabled: true
+tests:
+  - it: should use the default when the target does not set honorTimestamps
+    set:
+      serviceMonitor.targets:
+        - name: example
+          url: http://example.com
+    asserts:
+      - equal:
+          path: spec.endpoints[0].honorTimestamps
+          value: true
+
+  - it: should let a target turn honorTimestamps off
+    set:
+      serviceMonitor.targets:
+        - name: example
+          url: http://example.com
+          honorTimestamps: false
+    asserts:
+      - equal:
+          path: spec.endpoints[0].honorTimestamps
+          value: false
+
+  - it: should let a target turn honorTimestamps on when the default is off
+    set:
+      serviceMonitor.defaults.honorTimestamps: false
+      serviceMonitor.targets:
+        - name: example
+          url: http://example.com
+          honorTimestamps: true
+    asserts:
+      - equal:
+          path: spec.endpoints[0].honorTimestamps
+          value: true

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "prometheus-anker-solix-exporter.fullname" . }}-test-connection"
+  labels:
+    {{- include "prometheus-anker-solix-exporter.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: wget
+      image: busybox
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
+      command: ["sh", "-c"]
+      # The anker_* metrics need a working login. python_info is always exported, e.g. with dummy credentials.
+      args:
+        - wget -qO- "http://{{ include "prometheus-anker-solix-exporter.fullname" . }}:{{ .Values.service.port }}/metrics" | grep "^python_info"
+  restartPolicy: Never
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}

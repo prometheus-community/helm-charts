@@ -1,0 +1,280 @@
+suite: deployment
+templates:
+  - deployment.yaml
+  - secret.yaml
+set:
+  credentials:
+    clientId: client
+    clientSecret: secret
+    refreshToken: token
+tests:
+  - it: reads the credentials from the chart secret
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-google-health-exporter
+                key: client-id
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-google-health-exporter
+                key: client-secret
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_REFRESH_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-google-health-exporter
+                key: refresh-token
+      - exists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+
+  - it: reads the credentials from an existing secret with custom keys
+    template: deployment.yaml
+    set:
+      credentials:
+        clientId: ""
+        clientSecret: ""
+        existingSecret: google-health
+        existingSecretKeys:
+          clientId: GOOGLE_CLIENT_ID
+          clientSecret: GOOGLE_CLIENT_SECRET
+          refreshToken: GOOGLE_REFRESH_TOKEN
+        refreshToken: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: google-health
+                key: GOOGLE_CLIENT_ID
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: google-health
+                key: GOOGLE_CLIENT_SECRET
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_REFRESH_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: google-health
+                key: GOOGLE_REFRESH_TOKEN
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+
+  - it: keeps a secret name and keys that look like booleans or numbers as strings
+    template: deployment.yaml
+    set:
+      credentials:
+        existingSecret: "true"
+        existingSecretKeys:
+          clientId: "1"
+          clientSecret: "false"
+          refreshToken: "1.50"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOOGLE_REFRESH_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: "true"
+                key: "1.50"
+
+  - it: polls every 5 minutes with the exporter's lookbacks and all data types by default
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: POLL_INTERVAL, value: 5m}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LOOKBACK, value: 24h}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPARSE_LOOKBACK, value: 720h}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LISTEN_ADDRESS, value: ":8080"}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: DATA_TYPES}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: TZ}
+
+  - it: passes the settings, data types and time zone to the exporter
+    template: deployment.yaml
+    set:
+      config:
+        dataTypes: [heart-rate, steps, sleep]
+        lookback: 12h
+        pollInterval: 10m
+        sparseLookback: 168h
+        timezone: Europe/Berlin
+      service:
+        port: 9200
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: POLL_INTERVAL, value: 10m}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LOOKBACK, value: 12h}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPARSE_LOOKBACK, value: 168h}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATA_TYPES, value: "heart-rate,steps,sleep"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TZ, value: Europe/Berlin}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LISTEN_ADDRESS, value: ":9200"}
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 9200
+
+  - it: keeps a time zone that looks like a number as a string
+    template: deployment.yaml
+    set:
+      config:
+        timezone: "0"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TZ, value: "0"}
+
+  - it: runs as the image's nonroot user with a read-only root filesystem
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 65532
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - notExists:
+          path: spec.template.spec.volumes
+
+  - it: appends extra environment variables, volumes and volume mounts
+    template: deployment.yaml
+    set:
+      extraEnv:
+        - name: GOOGLE_HEALTH_API_URL
+          value: http://mock:8080
+      extraEnvFrom:
+        - secretRef:
+            name: more
+      volumeMounts:
+        - name: extra
+          mountPath: /extra
+      volumes:
+        - name: extra
+          emptyDir: {}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GOOGLE_HEALTH_API_URL, value: http://mock:8080}
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: more
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: extra
+              mountPath: /extra
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: extra
+              emptyDir: {}
+
+  - it: uses the chart appVersion as image tag by default
+    template: deployment.yaml
+    chart:
+      appVersion: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/monotek/google-health-connect-exporter:1.2.3
+
+  - it: probes /healthz, which never calls the Google Health API
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /healthz
+              port: http
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /healthz
+              port: http
+
+  - it: keeps a release name and name override that look like a boolean or number as strings
+    template: deployment.yaml
+    release:
+      name: "true"
+    set:
+      nameOverride: "123"
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/instance: "true"
+            app.kubernetes.io/name: "123"
+
+  - it: keeps a service account name that looks like a boolean as a string
+    template: deployment.yaml
+    set:
+      serviceAccount:
+        name: "true"
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: "true"

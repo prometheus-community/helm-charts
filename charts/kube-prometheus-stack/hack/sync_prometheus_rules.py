@@ -31,7 +31,7 @@ refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
     'ref.kube-prometheus': '54a465834112664de359c82a1c5d117a580dc97e',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': '3a51539474175c891ff50be30864a3a57b335301',
+    'ref.kubernetes-mixin': 'd790e1e02dc159853a82d5eb9578633a75f80338',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 
@@ -130,16 +130,15 @@ condition_map = {
     'config-reloaders': ' .Values.defaultRules.rules.configReloaders',
     'etcd': ' .Values.kubeEtcd.enabled .Values.defaultRules.rules.etcd',
     'general.rules': ' .Values.defaultRules.rules.general',
-    'k8s.rules.container_cpu_limits': ' .Values.defaultRules.rules.k8sContainerCpuLimits',
-    'k8s.rules.container_cpu_requests': ' .Values.defaultRules.rules.k8sContainerCpuRequests',
+    'k8s.rules.container_cpu_limits': ' (or .Values.defaultRules.rules.k8sContainerResource .Values.defaultRules.rules.k8sContainerCpuLimits)', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_cpu_limits; k8sContainerCpuLimits still works as before
+    'k8s.rules.container_cpu_requests': ' (or .Values.defaultRules.rules.k8sContainerResource .Values.defaultRules.rules.k8sContainerCpuRequests)', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_cpu_requests; k8sContainerCpuRequests still works as before
     'k8s.rules.container_cpu_usage_seconds_total': ' .Values.defaultRules.rules.k8sContainerCpuUsageSecondsTotal',
     'k8s.rules.container_memory_cache': ' .Values.defaultRules.rules.k8sContainerMemoryCache',
-    'k8s.rules.container_memory_limits': ' .Values.defaultRules.rules.k8sContainerMemoryLimits',
-    'k8s.rules.container_memory_requests': ' .Values.defaultRules.rules.k8sContainerMemoryRequests',
+    'k8s.rules.container_memory_limits': ' (or .Values.defaultRules.rules.k8sContainerResource .Values.defaultRules.rules.k8sContainerMemoryLimits)', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_memory_limits; k8sContainerMemoryLimits still works as before
+    'k8s.rules.container_memory_requests': ' (or .Values.defaultRules.rules.k8sContainerResource .Values.defaultRules.rules.k8sContainerMemoryRequests)', # kube-prometheus split k8s.rules.container_resource into four groups, one of them is k8s.rules.container_memory_requests; k8sContainerMemoryRequests still works as before
     'k8s.rules.container_memory_rss': ' .Values.defaultRules.rules.k8sContainerMemoryRss',
     'k8s.rules.container_memory_swap': ' .Values.defaultRules.rules.k8sContainerMemorySwap',
     'k8s.rules.container_memory_working_set_bytes': ' .Values.defaultRules.rules.k8sContainerMemoryWorkingSetBytes',
-    'k8s.rules.container_resource': ' .Values.defaultRules.rules.k8sContainerResource',
     'k8s.rules.pod_owner': ' .Values.defaultRules.rules.k8sPodOwner',
     'kube-apiserver-availability.rules': ' .Values.kubeApiServer.enabled .Values.defaultRules.rules.kubeApiserverAvailability',
     'kube-apiserver-burnrate.rules': ' .Values.kubeApiServer.enabled .Values.defaultRules.rules.kubeApiserverBurnrate',

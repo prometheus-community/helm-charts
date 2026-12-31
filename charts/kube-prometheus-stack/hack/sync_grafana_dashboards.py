@@ -29,13 +29,14 @@ def change_style(style, representer):
 
 # Sentinel value for mixins whose "cluster" variable and selectors use the job label (e.g. etcd,
 # which predates externalLabels support). The generator splits them into cluster and job.
+# The mixin gets the same split with https://github.com/etcd-io/etcd/pull/20449, which makes this obsolete.
 CLUSTER_SELECTOR_JOB = 'job'
 
 refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
     'ref.kube-prometheus': '54a465834112664de359c82a1c5d117a580dc97e',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': '3a51539474175c891ff50be30864a3a57b335301',
+    'ref.kubernetes-mixin': 'd790e1e02dc159853a82d5eb9578633a75f80338',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 

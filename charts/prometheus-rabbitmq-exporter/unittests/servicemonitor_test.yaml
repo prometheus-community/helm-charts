@@ -1,0 +1,40 @@
+suite: test servicemonitor
+templates:
+  - templates/servicemonitor.yaml
+set:
+  prometheus.monitor.enabled: true
+tests:
+  - it: should not render targetLabels and namespaceSelector by default
+    asserts:
+      - notExists:
+          path: spec.targetLabels
+      - notExists:
+          path: spec.namespaceSelector
+
+  - it: should render targetLabels when namespace is not set
+    set:
+      prometheus.monitor.targetLabels:
+        - team
+    asserts:
+      - equal:
+          path: spec.targetLabels
+          value:
+            - team
+      - notExists:
+          path: spec.namespaceSelector
+
+  - it: should render targetLabels and namespaceSelector together
+    set:
+      prometheus.monitor.targetLabels:
+        - team
+      prometheus.monitor.namespace:
+        - rabbitmq
+    asserts:
+      - equal:
+          path: spec.targetLabels
+          value:
+            - team
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - rabbitmq
