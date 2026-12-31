@@ -1,0 +1,79 @@
+{{- with (include "kube-prometheus-stack.operator.uninstallJob.resources" . | fromYamlArray) }}
+{{- $job := $.Values.prometheusOperator.uninstallJob }}
+{{- $registry := $.Values.global.imageRegistry | default $job.image.registry }}
+{{- /* The server version without a vendor suffix, with a patch version added when there is none */}}
+{{- $version := $.Capabilities.KubeVersion.Version }}
+{{- $defaultTag := regexMatch "^v\\d+\\.\\d+$" $version | ternary (printf "%s.0" $version) (regexFind "v\\d+\\.\\d+\\.\\d+" $version) }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "kube-prometheus-stack.operator.uninstallJob.name" $ }}
+  namespace: {{ include "kube-prometheus-stack.namespace" $ }}
+  annotations:
+    "helm.sh/hook": pre-delete
+    "helm.sh/hook-weight": "5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+  labels:
+    {{- include "kube-prometheus-stack.operator.uninstallJob.labels" $ | nindent 4 }}
+spec:
+  activeDeadlineSeconds: {{ $job.activeDeadlineSeconds }}
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "kube-prometheus-stack.operator.uninstallJob.labels" $ | nindent 8 }}
+        {{- with $job.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $job.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if $.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- include "kube-prometheus-stack.imagePullSecrets" $ | indent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "kube-prometheus-stack.operator.uninstallJob.name" $ }}
+      automountServiceAccountToken: true
+      restartPolicy: OnFailure
+      containers:
+        {{- range . }}
+        - name: {{ .resource }}
+          image: "{{ $registry }}/{{ $job.image.repository }}:{{ $job.image.tag | default $defaultTag }}{{ with $job.image.sha }}@sha256:{{ . }}{{ end }}"
+          imagePullPolicy: {{ $job.image.pullPolicy }}
+          command:
+            - kubectl
+          args:
+            - delete
+            - {{ .resource }}.monitoring.coreos.com
+            - {{ .name }}
+            - --namespace={{ .namespace }}
+            - --ignore-not-found
+            - --wait
+          {{- with $job.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $job.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      {{- with $job.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $job.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $job.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $job.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

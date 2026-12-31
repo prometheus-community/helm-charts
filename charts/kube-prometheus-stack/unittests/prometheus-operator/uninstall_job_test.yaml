@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test uninstall job
+templates:
+  - prometheus-operator/uninstall-job/job.yaml
+  - prometheus-operator/uninstall-job/role.yaml
+  - prometheus-operator/uninstall-job/rolebinding.yaml
+  - prometheus-operator/uninstall-job/serviceaccount.yaml
+release:
+  name: r
+  namespace: monitoring
+capabilities:
+  majorVersion: 1
+  minorVersion: 34
+tests:
+  - it: deletes Prometheus and Alertmanager before the release by default
+    template: prometheus-operator/uninstall-job/job.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: pre-delete
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 2
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - delete
+            - prometheuses.monitoring.coreos.com
+            - r-kube-prometheus-stack-prometheus
+            - --namespace=monitoring
+            - --ignore-not-found
+            - --wait
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: alertmanagers
+
+  - it: limits each Role to the resource of the release
+    template: prometheus-operator/uninstall-job/role.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - monitoring.coreos.com
+              resources:
+                - prometheuses
+              resourceNames:
+                - r-kube-prometheus-stack-prometheus
+              verbs:
+                - get
+                - list
+                - watch
+                - delete
+
+  - it: supports agent mode and ThanosRuler
+    template: prometheus-operator/uninstall-job/job.yaml
+    set:
+      prometheus.agentMode: true
+      alertmanager.enabled: false
+      thanosRuler.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: prometheusagents
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: thanosrulers
+
+  - it: uses the namespace of Alertmanager for its Role and binds it to the ServiceAccount of the release
+    template: prometheus-operator/uninstall-job/rolebinding.yaml
+    set:
+      prometheus.enabled: false
+      alertmanager.namespaceOverride: alerting
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: alerting
+      - equal:
+          path: subjects[0].namespace
+          value: monitoring
+
+  - it: uses the image values
+    template: prometheus-operator/uninstall-job/job.yaml
+    set:
+      global.imageRegistry: example.com
+      prometheusOperator.uninstallJob.image.tag: v1.36.1
+      prometheusOperator.uninstallJob.image.sha: abc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example.com/kubectl:v1.36.1@sha256:abc
+
+  - it: is not rendered when disabled
+    set:
+      prometheusOperator.uninstallJob.enabled: false
+    asserts: &none
+      - hasDocuments:
+          count: 0
+
+  - it: is not rendered when the feature gate is off
+    set:
+      prometheusOperator.featureGates.StatusForConfigurationResources: false
+    asserts: *none
+
+  - it: is not rendered without the operator
+    set:
+      prometheusOperator.enabled: false
+    asserts: *none
+
+  - it: is not rendered without RBAC
+    set:
+      global.rbac.create: false
+    asserts: *none
+
+  - it: is not rendered when there is nothing to delete
+    set:
+      prometheus.enabled: false
+      alertmanager.enabled: false
+    asserts: *none

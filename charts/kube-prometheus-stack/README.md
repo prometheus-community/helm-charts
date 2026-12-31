@@ -60,6 +60,8 @@ helm uninstall [RELEASE_NAME]
 
 This removes all the Kubernetes components associated with the chart and deletes the release.
 
+A `pre-delete` hook job first deletes the Prometheus, Alertmanager and ThanosRuler of the release, because the operator has to remove its finalizer from them before it is deleted itself. If the job fails, for example because its `kubectl` image can't be pulled, the uninstall stops. In that case, delete these resources yourself and run `helm uninstall --no-hooks`. See `prometheusOperator.uninstallJob` in the values.
+
 _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command documentation._
 
 CRDs created by this chart are not removed by default and should be manually cleaned up:

@@ -1,0 +1,22 @@
+{{- range (include "kube-prometheus-stack.operator.uninstallJob.resources" . | fromYamlArray) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "kube-prometheus-stack.operator.uninstallJob.name" $ }}-{{ .resource }}
+  namespace: {{ .namespace }}
+  annotations:
+    "helm.sh/hook": pre-delete
+    "helm.sh/hook-weight": "-4"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+  labels:
+    {{- include "kube-prometheus-stack.operator.uninstallJob.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "kube-prometheus-stack.operator.uninstallJob.name" $ }}-{{ .resource }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "kube-prometheus-stack.operator.uninstallJob.name" $ }}
+    namespace: {{ include "kube-prometheus-stack.namespace" $ }}
+{{- end }}
