@@ -542,3 +542,18 @@ Expects a dict: { "context": $, "route": <route values>, "serviceName": <string>
   {{- end }}
 {{- end }}
 {{- end }}
+{{/* Render a PDB's settings with at most one limit, preferring maxUnavailable. */}}
+{{- define "kube-prometheus-stack.podDisruptionBudgetSpec" -}}
+{{- $spec := omit . "enabled" -}}
+{{- if and (not (kindIs "invalid" $spec.maxUnavailable)) (ne (toString $spec.maxUnavailable) "") -}}
+  {{- $_ := unset $spec "minAvailable" -}}
+{{- else -}}
+  {{- $_ := unset $spec "maxUnavailable" -}}
+  {{- if or (kindIs "invalid" $spec.minAvailable) (eq (toString $spec.minAvailable) "") -}}
+    {{- $_ := unset $spec "minAvailable" -}}
+  {{- end -}}
+{{- end -}}
+{{- if $spec -}}
+  {{- toYaml $spec -}}
+{{- end -}}
+{{- end -}}

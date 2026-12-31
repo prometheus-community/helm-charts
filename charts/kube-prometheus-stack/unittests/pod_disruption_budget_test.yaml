@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: PodDisruptionBudget limits
+templates:
+  - alertmanager/podDisruptionBudget.yaml
+  - prometheus/podDisruptionBudget.yaml
+  - prometheus-operator/pdb.yaml
+  - prometheus-operator/admission-webhooks/deployment/pdb.yaml
+  - thanos-ruler/podDisruptionBudget.yaml
+set:
+  alertmanager.podDisruptionBudget.enabled: true
+  prometheus.podDisruptionBudget.enabled: true
+  prometheusOperator.podDisruptionBudget.enabled: true
+  prometheusOperator.admissionWebhooks.deployment.enabled: true
+  prometheusOperator.admissionWebhooks.deployment.podDisruptionBudget.enabled: true
+  thanosRuler.enabled: true
+  thanosRuler.podDisruptionBudget.enabled: true
+tests:
+  - it: keeps the default minimum for each component
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.minAvailable
+          value: 1
+      - notExists:
+          path: spec.maxUnavailable
+
+  - it: applies a configured maximum without rendering a second limit
+    set:
+      alertmanager.podDisruptionBudget.maxUnavailable: 0
+      prometheus.podDisruptionBudget.maxUnavailable: 0
+      prometheusOperator.podDisruptionBudget.maxUnavailable: 0
+      prometheusOperator.admissionWebhooks.deployment.podDisruptionBudget.maxUnavailable: 0
+      thanosRuler.podDisruptionBudget.maxUnavailable: 0
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 0
+      - notExists:
+          path: spec.minAvailable
+      - exists:
+          path: spec.selector.matchLabels
+
+  - it: preserves an explicit zero minimum and other PDB settings
+    template: prometheus/podDisruptionBudget.yaml
+    set:
+      prometheus.podDisruptionBudget.minAvailable: 0
+      prometheus.podDisruptionBudget.maxUnavailable: ""
+      prometheus.podDisruptionBudget.unhealthyPodEvictionPolicy: AlwaysAllow
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+      - notExists:
+          path: spec.maxUnavailable
+      - equal:
+          path: spec.unhealthyPodEvictionPolicy
+          value: AlwaysAllow
+
+  - it: retains a percentage maximum with an empty minimum override
+    template: prometheus/podDisruptionBudget.yaml
+    set:
+      prometheus.podDisruptionBudget.minAvailable: ""
+      prometheus.podDisruptionBudget.maxUnavailable: 25%
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 25%
+      - notExists:
+          path: spec.minAvailable
