@@ -33,3 +33,28 @@ true
 {{- include "kube-prometheus-stack.prometheus-operator-webhook.tlsSecretKeys" . -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+YAML map telling which kubelet objects the operator may manage: endpoints, endpointslices, or none.
+Flags in extraArgs override the ones set by the chart, so any kubelet flag there keeps both.
+*/}}
+{{- define "kube-prometheus-stack.operator.kubeletObjects" -}}
+{{- $op := .Values.prometheusOperator -}}
+{{- $override := contains "-kubelet-" (tpl (toYaml $op.extraArgs) .) -}}
+endpoints: {{ or $override (and $op.kubeletService.enabled $op.kubeletEndpointsEnabled) | ternary true false }}
+endpointslices: {{ or $override (and $op.kubeletService.enabled $op.kubeletEndpointSliceEnabled) | ternary true false }}
+{{- end -}}
+
+{{/*
+"true" when the permissions on these objects are granted by a Role in the namespace of the kubelet service.
+A --kubelet-service flag in extraArgs could point the operator to another namespace than the Role, so it is rejected.
+*/}}
+{{- define "kube-prometheus-stack.operator.kubeletNamespacedRole" -}}
+{{- $op := .Values.prometheusOperator -}}
+{{- if and $op.kubeletService.enabled $op.kubeletService.namespacedRole -}}
+{{- if contains "-kubelet-service" (tpl (toYaml $op.extraArgs) .) -}}
+{{- fail "prometheusOperator.kubeletService.namespacedRole does not support --kubelet-service in prometheusOperator.extraArgs. Set prometheusOperator.kubeletService.namespace and prometheusOperator.kubeletService.name instead." -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}

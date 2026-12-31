@@ -1,0 +1,154 @@
+# Default values for prometheus-vicare-exporter.
+# Keys are sorted alphabetically.
+
+affinity: {}
+
+# Settings of the exporter, passed as VICARE_* environment variables.
+# Ref: https://github.com/monotek/vicare-exporter/blob/main/docs/configuration.md
+config:
+  # Names for devices, added as device_name label (VICARE_DEVICE_NAMES).
+  # The Viessmann API doesn't return the names set in the ViCare app.
+  # Names must not contain commas.
+  deviceNames: {}
+    # zigbee-0000000000000001: Kitchen radiator
+    # zigbee-0000000000000002: Office radiator
+  # Device IDs that aren't polled (VICARE_IGNORE_DEVICE_IDS)
+  ignoreDeviceIds:
+    - gateway
+  # Log level of the exporter (VICARE_LOGLEVEL)
+  logLevel: INFO
+  # Seconds between two fetches from the ViCare API (VICARE_POLL_INTERVAL).
+  # Scrapes in between get the cached values. The ViCare API allows about 1450 calls a day,
+  # shared with other tools using the same account; room temperatures change every few minutes.
+  pollInterval: 300
+  # Names for rooms, added as room_name label (VICARE_ROOM_NAMES).
+  # Names must not contain commas.
+  roomNames: {}
+    # "1": Bedroom
+    # "9": Bathroom
+
+# Login of the Viessmann developer portal (https://app.developer.viessmann-climatesolutions.com/).
+# Ref: https://github.com/monotek/vicare-exporter/blob/main/docs/viessmann-portal.md
+credentials:
+  # Client ID of the developer portal client (VICARE_CLIENT_ID)
+  clientId: ""
+  # Name of an existing secret with the credentials. If set, no secret is created and
+  # clientId, password and username are ignored.
+  existingSecret: ""
+  # Keys of the credentials in the existing secret
+  existingSecretKeys:
+    clientId: client-id
+    password: password
+    username: username
+  # Password of the developer portal login (VICARE_PASSWORD)
+  password: ""
+  # Annotations of the secret created by the chart
+  secretAnnotations: {}
+  # Email of the developer portal login (VICARE_USERNAME)
+  username: ""
+
+# Additional environment variables, e.g. VICARE_TOKEN_FILE
+extraEnv: []
+  # - name: VICARE_TOKEN_FILE
+  #   value: /data/token/.vicare_token
+
+# Additional environment variables from secrets or config maps
+extraEnvFrom: []
+  # - secretRef:
+  #     name: my-secret
+
+fullnameOverride: ""
+
+image:
+  pullPolicy: IfNotPresent
+  repository: ghcr.io/monotek/vicare-exporter
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+
+livenessProbe:
+  tcpSocket:
+    port: http
+
+nameOverride: ""
+
+nodeSelector: {}
+
+podAnnotations: {}
+
+podLabels: {}
+
+podSecurityContext:
+  fsGroup: 65534
+  runAsGroup: 65534
+  runAsNonRoot: true
+  runAsUser: 65534
+  seccompProfile:
+    type: RuntimeDefault
+
+# A TCP check doesn't trigger a fetch from the ViCare API, unlike a request to /metrics
+readinessProbe:
+  tcpSocket:
+    port: http
+
+# More replicas multiply the calls to the ViCare API, which has a daily limit
+replicaCount: 1
+
+resources: {}
+  # limits:
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 10m
+  #   memory: 128Mi
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+service:
+  annotations: {}
+  port: 9100
+  type: ClusterIP
+
+serviceAccount:
+  annotations: {}
+  # The exporter doesn't use the Kubernetes API
+  automount: false
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+serviceMonitor:
+  # Labels of the ServiceMonitor, e.g. the label your Prometheus Operator selects
+  additionalLabels: {}
+  apiVersion: monitoring.coreos.com/v1
+  # Create a ServiceMonitor for the Prometheus Operator
+  enabled: false
+  honorLabels: false
+  # The exporter fetches new values every config.pollInterval seconds
+  interval: 60s
+  # Relabelings applied to metrics after scraping
+  metricRelabelings: []
+  # Namespace of the ServiceMonitor, defaults to the release namespace
+  namespace: ""
+  path: /metrics
+  # Relabelings applied to the target before scraping
+  relabelings: []
+  # A fetch of all devices can take several seconds
+  scrapeTimeout: 30s
+  # Labels of the service copied to the metrics
+  targetLabels: []
+
+tolerations: []
+
+# Additional volume mounts. /data, the working directory with the token file, is always
+# mounted from the data volume.
+volumeMounts: []
+
+# Additional volumes. The data volume is an emptyDir: the exporter logs in again after a restart.
+volumes: []
