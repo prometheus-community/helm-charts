@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test prometheus-operator services
+templates:
+  - prometheus-operator/service.yaml
+  - prometheus-operator/admission-webhooks/deployment/service.yaml
+tests:
+  - it: should only open the https port on the operator Service by default
+    template: prometheus-operator/service.yaml
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - name: https
+              port: 443
+              targetPort: https
+
+  - it: should add additionalPorts to the operator Service
+    template: prometheus-operator/service.yaml
+    set:
+      prometheusOperator.service.additionalPorts:
+        - name: extra
+          port: 9090
+          targetPort: extra
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - name: https
+              port: 443
+              targetPort: https
+            - name: extra
+              port: 9090
+              targetPort: extra
+
+  - it: should only open the https port on the webhook Service by default
+    template: prometheus-operator/admission-webhooks/deployment/service.yaml
+    set:
+      prometheusOperator.admissionWebhooks.deployment.enabled: true
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - name: https
+              port: 443
+              targetPort: https
+
+  - it: should add additionalPorts to the webhook Service
+    template: prometheus-operator/admission-webhooks/deployment/service.yaml
+    set:
+      prometheusOperator.admissionWebhooks.deployment.enabled: true
+      prometheusOperator.admissionWebhooks.deployment.service.additionalPorts:
+        - name: extra
+          port: 9090
+          targetPort: extra
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - name: https
+              port: 443
+              targetPort: https
+            - name: extra
+              port: 9090
+              targetPort: extra
