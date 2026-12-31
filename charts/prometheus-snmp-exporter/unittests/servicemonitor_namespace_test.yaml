@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test servicemonitor namespaceSelector
+templates:
+  - servicemonitor.yaml
+release:
+  name: r
+  namespace: exporters
+set:
+  serviceMonitor:
+    enabled: true
+    params:
+      - name: switch
+        target: 192.0.2.1
+tests:
+  - it: should select the release namespace
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: exporters
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - exporters
+
+  - it: should select the release namespace when the ServiceMonitor is in another one
+    set:
+      serviceMonitor.namespace: monitoring
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: monitoring
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - exporters
+
+  - it: should select the namespace from namespaceOverride
+    set:
+      namespaceOverride: snmp
+    asserts:
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - snmp
