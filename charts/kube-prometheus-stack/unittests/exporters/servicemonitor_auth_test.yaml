@@ -19,7 +19,14 @@ set:
   kubeScheduler.serviceMonitor.resource.enabled: true
   kubeEtcd.serviceMonitor.scheme: https
 tests:
-  - it: should authenticate with the prometheus service account token secret by default
+  - it: should authenticate with the prometheus service account token secret over https by default
+    templates:
+      - exporters/kubelet/servicemonitor.yaml
+      - exporters/kube-api-server/servicemonitor.yaml
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
+      - exporters/kube-etcd/servicemonitor.yaml
+      - exporters/kube-proxy/servicemonitor.yaml
     asserts:
       - equal:
           path: spec.endpoints[0].authorization.type
@@ -34,14 +41,66 @@ tests:
         equal:
           path: spec.endpoints[1].authorization.credentials.name
           value: kps-kube-prometheus-stack-prometheus-token
-      - template: exporters/kube-dns/servicemonitor.yaml
-        equal:
-          path: spec.endpoints[1].authorization.credentials.name
-          value: kps-kube-prometheus-stack-prometheus-token
       - template: exporters/kubelet/servicemonitor.yaml
         equal:
           path: spec.endpoints[2].authorization.credentials.name
           value: kps-kube-prometheus-stack-prometheus-token
+
+  - it: should not send the prometheus service account token over http
+    templates:
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
+      - exporters/kube-etcd/servicemonitor.yaml
+      - exporters/kube-proxy/servicemonitor.yaml
+      - exporters/core-dns/servicemonitor.yaml
+      - exporters/kube-dns/servicemonitor.yaml
+    set:
+      kubeControllerManager.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.resource.enabled: true
+      kubeEtcd.serviceMonitor.scheme: http
+      kubeProxy.serviceMonitor.https: false
+    asserts:
+      - notExists:
+          path: spec.endpoints[0].authorization
+      - notExists:
+          path: spec.endpoints[0].scheme
+      - template: exporters/kube-dns/servicemonitor.yaml
+        notExists:
+          path: spec.endpoints[1].authorization
+      - template: exporters/kube-scheduler/servicemonitor.yaml
+        notExists:
+          path: spec.endpoints[1].authorization
+
+  - it: should render user supplied authorization credentials over http
+    templates:
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
+      - exporters/kube-etcd/servicemonitor.yaml
+      - exporters/kube-proxy/servicemonitor.yaml
+      - exporters/core-dns/servicemonitor.yaml
+      - exporters/kube-dns/servicemonitor.yaml
+    set:
+      kubeControllerManager.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.resource.enabled: true
+      kubeControllerManager.serviceMonitor.authorization.credentials.name: my-secret
+      kubeScheduler.serviceMonitor.authorization.credentials.name: my-secret
+      kubeEtcd.serviceMonitor.scheme: http
+      kubeProxy.serviceMonitor.https: false
+      # only the name is overridden, type and key come from the defaults
+      kubeEtcd.serviceMonitor.authorization.credentials.name: my-secret
+      kubeProxy.serviceMonitor.authorization.credentials.name: my-secret
+      coreDns.serviceMonitor.authorization.credentials.name: my-secret
+      kubeDns.serviceMonitor.authorization.credentials.name: my-secret
+    asserts:
+      - equal:
+          path: spec.endpoints[0].authorization
+          value:
+            type: Bearer
+            credentials:
+              name: my-secret
+              key: token
 
   - it: should trust the cluster CA from the kube-root-ca.crt config map by default
     templates:
