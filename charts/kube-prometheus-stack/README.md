@@ -452,6 +452,7 @@ prometheus:
 - The agent replaces the Service and ServiceMonitor of these four components. Their rules and dashboards keep working, but the metrics no longer have a `service` label.
 - It runs on the host network, so its namespace must allow this, and listens on `127.0.0.1:9090` and `127.0.0.1:8080` of each node.
 - It turns on the remote write receiver of Prometheus. The receiver has no authentication, so consider restricting access to Prometheus with `prometheus.networkPolicy`.
+- When you enable it on an existing release, samples are rejected and lost until each Prometheus Pod has restarted with the receiver enabled.
 - When the agent of a node stops, the targets of that node disappear instead of being down. The `KubeDaemonSetRolloutStuck` alert covers this and needs kube-state-metrics.
 - It depends on the `PrometheusAgentDaemonSet` feature gate of the operator, which is alpha.
 
