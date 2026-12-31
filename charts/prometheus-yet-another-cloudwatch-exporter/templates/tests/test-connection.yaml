@@ -8,9 +8,18 @@ metadata:
   annotations:
     "helm.sh/hook": test
 spec:
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   containers:
     - name: wget
-      image: busybox
+      {{- with .Values.testConnectionImage }}
+      image: "{{ include "yet-another-cloudwatch-exporter.image.repository" . }}{{ with .tag }}:{{ . }}{{ end }}"
+      {{- with .pullPolicy }}
+      imagePullPolicy: {{ . }}
+      {{- end }}
+      {{- end }}
       command: ['wget']
       args: ['{{ include "yet-another-cloudwatch-exporter.fullname" . }}:{{ .Values.service.port }}']
   restartPolicy: Never

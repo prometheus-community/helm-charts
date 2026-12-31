@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test connection pod
+templates:
+  - tests/test-connection.yaml
+tests:
+  - it: should use busybox by default
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: busybox
+      - notExists:
+          path: spec.containers[0].imagePullPolicy
+      - notExists:
+          path: spec.imagePullSecrets
+
+  - it: should use the configured image
+    set:
+      testConnectionImage:
+        registry: registry.example.com
+        repository: mirror/busybox
+        tag: "1.37"
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: registry.example.com/mirror/busybox:1.37
+
+  - it: should set the pull policy and pull secrets
+    set:
+      testConnectionImage:
+        pullPolicy: IfNotPresent
+      imagePullSecrets:
+        - name: mirror-creds
+    asserts:
+      - equal:
+          path: spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+      - equal:
+          path: spec.imagePullSecrets
+          value:
+            - name: mirror-creds
+
+  - it: should not render when disabled
+    set:
+      testConnection: false
+    asserts:
+      - hasDocuments:
+          count: 0
