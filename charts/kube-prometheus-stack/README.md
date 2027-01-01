@@ -238,6 +238,24 @@ Alternatively, you can disable the hooks by setting `prometheusOperator.admissio
 
 The operator CRDs are larger than the 262144 byte limit on the `kubectl.kubernetes.io/last-applied-configuration` annotation — `crd-prometheuses.yaml` alone is around 840 KiB — so a client-side apply fails with `metadata.annotations: Too long`. Sync the application with `ServerSideApply=true`.
 
+Argo CD 3.3 and later run the `pre-delete` hook job of `prometheusOperator.uninstallJob` when the application is deleted. Earlier versions do not support this hook. For these, or to avoid the job, you can opt in to sync waves instead. Argo CD deletes higher waves first, so the operator still runs while these resources are deleted:
+
+```yaml
+prometheusOperator:
+  uninstallJob:
+    enabled: false
+prometheus:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+alertmanager:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+# only when thanosRuler.enabled is true
+thanosRuler:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+```
+
 ## PrometheusRules Admission Webhooks
 
 With Prometheus Operator version 0.30+, the core Prometheus Operator pod exposes an endpoint that will integrate with the `validatingwebhookconfiguration` Kubernetes feature to prevent malformed rules from being added to the cluster.
