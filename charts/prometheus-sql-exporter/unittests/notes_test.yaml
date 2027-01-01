@@ -1,0 +1,20 @@
+suite: NOTES
+templates:
+  - NOTES.txt
+release:
+  name: my-release
+  namespace: monitoring
+tests:
+  - it: selects the exporter pod by its selector labels
+    asserts:
+      - matchRegexRaw:
+          pattern: '-l "app.kubernetes.io/name=prometheus-sql-exporter,app.kubernetes.io/instance=my-release"'
+      - matchRegexRaw:
+          pattern: 'kubectl port-forward \$POD_NAME 8080:9237 --namespace monitoring'
+  - it: forwards to service.targetPort when it is changed
+    set:
+      service:
+        targetPort: 9999
+    asserts:
+      - matchRegexRaw:
+          pattern: 'kubectl port-forward \$POD_NAME 8080:9999 --namespace monitoring'
