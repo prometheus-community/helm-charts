@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test NOTES
+templates:
+  - NOTES.txt
+release:
+  name: rel
+  namespace: monitoring
+tests:
+  - it: should select the pod by the labels set on the deployment
+    asserts:
+      - matchRegexRaw:
+          pattern: 'get pods --namespace monitoring -l "app=prometheus-consul-exporter,release=rel"'
+
+  - it: should select the pod by the overridden name
+    set:
+      nameOverride: consul
+    asserts:
+      - matchRegexRaw:
+          pattern: '-l "app=consul,release=rel"'
+
+  - it: should forward to the container port in the release namespace
+    asserts:
+      - matchRegexRaw:
+          pattern: 'port-forward --namespace monitoring \$POD_NAME 8080:9107'
+
+  - it: should forward to the container port when service.port is changed
+    set:
+      service.port: 9200
+    asserts:
+      - matchRegexRaw:
+          pattern: 'port-forward --namespace monitoring \$POD_NAME 8080:9200'
