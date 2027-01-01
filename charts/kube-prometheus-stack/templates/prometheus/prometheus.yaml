@@ -75,8 +75,9 @@ spec:
 {{- else if .Values.prometheus.prometheusSpec.replicaExternalLabelName }}
   replicaExternalLabelName: "{{ .Values.prometheus.prometheusSpec.replicaExternalLabelName }}"
 {{- end }}
-{{- if .Values.prometheus.prometheusSpec.enableRemoteWriteReceiver }}
-  enableRemoteWriteReceiver: {{ .Values.prometheus.prometheusSpec.enableRemoteWriteReceiver }}
+{{- $controlPlaneAgent := include "kube-prometheus-stack.controlPlaneAgent.enabled" . }}
+{{- if or .Values.prometheus.prometheusSpec.enableRemoteWriteReceiver (and $controlPlaneAgent (not .Values.prometheus.controlPlaneAgent.remoteWrite)) }}
+  enableRemoteWriteReceiver: true
 {{- end }}
 {{- if kindIs "bool" .Values.prometheus.prometheusSpec.extraScrapeMetrics }}
   extraScrapeMetrics: {{ .Values.prometheus.prometheusSpec.extraScrapeMetrics }}
@@ -232,6 +233,14 @@ spec:
   podMonitorSelector:
     matchLabels:
       release: {{ $.Release.Name | quote }}
+{{ else if $controlPlaneAgent }}
+  # the PodMonitors of the control-plane agent only work from its own node
+  podMonitorSelector:
+    matchExpressions:
+    - key: app.kubernetes.io/component
+      operator: NotIn
+      values:
+      - control-plane-agent
 {{ else }}
   podMonitorSelector: {}
 {{- end }}

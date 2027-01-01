@@ -1,0 +1,315 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test control-plane agent
+release:
+  name: kps
+  namespace: monitoring
+templates:
+  - prometheus/control-plane-agent/prometheusagent.yaml
+  - prometheus/control-plane-agent/podmonitors.yaml
+  - prometheus/control-plane-agent/rbac.yaml
+  - prometheus/prometheus.yaml
+  - prometheus/rules-1.14/prometheus-operator.yaml
+  - prometheus-operator/clusterrole.yaml
+  - prometheus-operator/deployment.yaml
+  - exporters/kube-etcd/service.yaml
+  - exporters/kube-etcd/servicemonitor.yaml
+  - exporters/kube-scheduler/service.yaml
+  - exporters/kube-scheduler/servicemonitor.yaml
+  - exporters/kube-controller-manager/service.yaml
+  - exporters/kube-controller-manager/servicemonitor.yaml
+  - exporters/kube-proxy/service.yaml
+  - exporters/kube-proxy/servicemonitor.yaml
+capabilities:
+  majorVersion: 1
+  minorVersion: 34
+set:
+  prometheus.controlPlaneAgent.enabled: true
+tests:
+  - it: should not render by default
+    set:
+      prometheus.controlPlaneAgent.enabled: false
+    templates:
+      - prometheus/control-plane-agent/prometheusagent.yaml
+      - prometheus/control-plane-agent/podmonitors.yaml
+      - prometheus/control-plane-agent/rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should leave Prometheus and the operator alone by default
+    set:
+      prometheus.controlPlaneAgent.enabled: false
+    asserts:
+      - template: prometheus/prometheus.yaml
+        notExists:
+          path: spec.enableRemoteWriteReceiver
+      - template: prometheus-operator/deployment.yaml
+        notContains:
+          path: spec.template.spec.containers[0].args
+          content: --feature-gates=PrometheusAgentDaemonSet=true
+
+  - it: should replace the Services and ServiceMonitors
+    templates:
+      - exporters/kube-etcd/service.yaml
+      - exporters/kube-etcd/servicemonitor.yaml
+      - exporters/kube-scheduler/service.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
+      - exporters/kube-controller-manager/service.yaml
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-proxy/service.yaml
+      - exporters/kube-proxy/servicemonitor.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should run a local agent that writes to Prometheus
+    template: prometheus/control-plane-agent/prometheusagent.yaml
+    asserts:
+      - equal:
+          path: spec.mode
+          value: DaemonSet
+      - equal:
+          path: spec.hostNetwork
+          value: true
+      - equal:
+          path: spec.listenLocal
+          value: true
+      - equal:
+          path: spec.remoteWrite
+          value:
+            - url: http://prometheus-kps-kube-prometheus-stack-prometheus-0.prometheus-operated.monitoring.svc:9090/api/v1/write
+
+  - it: should write to every replica
+    template: prometheus/control-plane-agent/prometheusagent.yaml
+    set:
+      prometheus.prometheusSpec.replicas: 2
+      prometheus.prometheusSpec.routePrefix: /prom/
+    asserts:
+      - equal:
+          path: spec.remoteWrite
+          value:
+            - url: http://prometheus-kps-kube-prometheus-stack-prometheus-0.prometheus-operated.monitoring.svc:9090/prom/api/v1/write
+            - url: http://prometheus-kps-kube-prometheus-stack-prometheus-1.prometheus-operated.monitoring.svc:9090/prom/api/v1/write
+
+  - it: should enable the receiver and the feature gate
+    set:
+      prometheusOperator.featureGates.StatusForConfigurationResources: true
+    asserts:
+      - template: prometheus/prometheus.yaml
+        equal:
+          path: spec.enableRemoteWriteReceiver
+          value: true
+      - template: prometheus-operator/deployment.yaml
+        contains:
+          path: spec.template.spec.containers[0].args
+          content: --feature-gates=PrometheusAgentDaemonSet=true,StatusForConfigurationResources=true
+      - template: prometheus-operator/clusterrole.yaml
+        contains:
+          path: rules
+          content:
+            apiGroups: [apps]
+            resources: [daemonsets]
+            verbs: [get, list, watch, create, update, delete]
+
+  - it: should not enable the receiver with a custom remoteWrite
+    set:
+      prometheus.controlPlaneAgent.remoteWrite:
+        - url: https://metrics.example.com/api/v1/write
+    asserts:
+      - template: prometheus/prometheus.yaml
+        notExists:
+          path: spec.enableRemoteWriteReceiver
+      - template: prometheus/control-plane-agent/prometheusagent.yaml
+        equal:
+          path: spec.remoteWrite
+          value:
+            - url: https://metrics.example.com/api/v1/write
+
+  - it: should keep the PodMonitors away from Prometheus
+    asserts:
+      - template: prometheus/control-plane-agent/podmonitors.yaml
+        notExists:
+          path: metadata.labels.release
+
+  - it: should exclude the PodMonitors when Prometheus selects all of them
+    template: prometheus/prometheus.yaml
+    set:
+      prometheus.prometheusSpec.podMonitorSelectorNilUsesHelmValues: false
+    asserts:
+      - equal:
+          path: spec.podMonitorSelector
+          value:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: NotIn
+                values:
+                  - control-plane-agent
+
+  - it: should scrape each component on 127.0.0.1
+    template: prometheus/control-plane-agent/podmonitors.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            targetLabel: __address__
+            replacement: 127.0.0.1:2381
+        documentIndex: 0
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            targetLabel: __address__
+            replacement: 127.0.0.1:10259
+        documentIndex: 1
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            targetLabel: __address__
+            replacement: 127.0.0.1:10257
+        documentIndex: 2
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            targetLabel: __address__
+            replacement: 127.0.0.1:10249
+        documentIndex: 3
+
+  - it: should only send the service account token over https
+    template: prometheus/control-plane-agent/podmonitors.yaml
+    asserts:
+      - notExists:
+          path: spec.scrapeClass
+        documentIndex: 0
+      - equal:
+          path: spec.scrapeClass
+          value: service-account-token
+        documentIndex: 1
+      - equal:
+          path: spec.scrapeClass
+          value: service-account-token
+        documentIndex: 2
+      - notExists:
+          path: spec.scrapeClass
+        documentIndex: 3
+
+  - it: should not send the token to an insecure scheduler
+    template: prometheus/control-plane-agent/podmonitors.yaml
+    documentIndex: 1
+    set:
+      kubeScheduler.serviceMonitor.https: false
+    asserts:
+      - notExists:
+          path: spec.scrapeClass
+      - notExists:
+          path: spec.podMetricsEndpoints[0].tlsConfig
+      - equal:
+          path: spec.podMetricsEndpoints[0].scheme
+          value: http
+
+  - it: should use the settings of the components
+    template: prometheus/control-plane-agent/podmonitors.yaml
+    set:
+      kubeEtcd.enabled: false
+      kubeControllerManager.serviceMonitor.enabled: false
+      kubeProxy.jobNameOverride: my-proxy
+      kubeProxy.service.selector:
+        app: my-proxy
+      kubeProxy.service.targetPort: 11249
+      kubeProxy.serviceMonitor.interval: 45s
+      kubeScheduler.serviceMonitor.resource.enabled: true
+      kubeScheduler.serviceMonitor.resource.interval: 90s
+    asserts:
+      - hasDocuments:
+          count: 2
+      - lengthEqual:
+          path: spec.podMetricsEndpoints
+          count: 2
+        documentIndex: 0
+      - equal:
+          path: spec.podMetricsEndpoints[1].path
+          value: /metrics/resources
+        documentIndex: 0
+      - equal:
+          path: spec.podMetricsEndpoints[1].interval
+          value: 90s
+        documentIndex: 0
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app: my-proxy
+        documentIndex: 1
+      - equal:
+          path: spec.podMetricsEndpoints[0].interval
+          value: 45s
+        documentIndex: 1
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            targetLabel: job
+            replacement: my-proxy
+        documentIndex: 1
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            targetLabel: __address__
+            replacement: 127.0.0.1:11249
+        documentIndex: 1
+
+  - it: should keep the ServiceMonitor of a component with endpoints
+    set:
+      kubeEtcd.endpoints: [10.0.0.1]
+    asserts:
+      - template: exporters/kube-etcd/servicemonitor.yaml
+        hasDocuments:
+          count: 1
+      - template: prometheus/control-plane-agent/podmonitors.yaml
+        hasDocuments:
+          count: 3
+
+  - it: should merge additionalConfig
+    template: prometheus/control-plane-agent/prometheusagent.yaml
+    set:
+      prometheus.controlPlaneAgent.additionalConfig:
+        logLevel: debug
+    asserts:
+      - equal:
+          path: spec.logLevel
+          value: debug
+      - equal:
+          path: spec.mode
+          value: DaemonSet
+
+  - it: should only render the ServiceAccount without global.rbac.create
+    template: prometheus/control-plane-agent/rbac.yaml
+    set:
+      global.rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ServiceAccount
+
+  - it: should require a remoteWrite when Prometheus serves TLS
+    template: prometheus/control-plane-agent/prometheusagent.yaml
+    set:
+      prometheus.prometheusSpec.web.tlsConfig.cert.secret: {name: tls, key: tls.crt}
+    asserts:
+      - failedTemplate:
+          errorMessage: prometheus.controlPlaneAgent.remoteWrite must be set when prometheus.prometheusSpec.web.tlsConfig is used
+
+  - it: should keep the agent out of the operator status alert
+    template: prometheus/rules-1.14/prometheus-operator.yaml
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[?(@.labels.resource == "PrometheusAgent")].expr
+          pattern: agent_status_condition\{status!="True",name!='kps-kube-prometheus-stack-control-plane',job=
+
+  - it: should not change the operator status alert by default
+    template: prometheus/rules-1.14/prometheus-operator.yaml
+    set:
+      prometheus.controlPlaneAgent.enabled: false
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[?(@.labels.resource == "PrometheusAgent")].expr
+          pattern: agent_status_condition\{status!="True",job=

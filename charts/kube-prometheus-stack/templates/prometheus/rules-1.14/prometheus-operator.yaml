@@ -5,6 +5,7 @@ https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-promet
 */ -}}
 {{- $kubeTargetVersion := default .Capabilities.KubeVersion.GitVersion .Values.kubeTargetVersionOverride }}
 {{- if and (semverCompare ">=1.14.0-0" $kubeTargetVersion) (semverCompare "<9.9.9-9" $kubeTargetVersion) .Values.defaultRules.create .Values.defaultRules.rules.prometheusOperator }}
+{{- $ignoredAgent := include "kube-prometheus-stack.controlPlaneAgent.enabled" . | empty | ternary "" (printf "name!='%s'," (include "kube-prometheus-stack.controlPlaneAgent.fullname" .)) }}
 {{- $operatorJob := printf "%s-%s" (include "kube-prometheus-stack.fullname" .) "operator" }}
 {{- $namespace := printf "%s" (include "kube-prometheus-stack.namespace" .) }}
 apiVersion: monitoring.coreos.com/v1
@@ -421,7 +422,7 @@ spec:
         {{- if not (hasKey $additionalAnnotations "summary") }}
         summary: PrometheusAgent resource with status condition error
         {{- end }}
-      expr: max by ({{ range $.Values.defaultRules.additionalAggregationLabels }}{{ . }},{{ end }}name,namespace,condition,status) (last_over_time(prometheus_operator_prometheus_agent_status_condition{status!="True",job="{{ $operatorJob }}",namespace="{{ $namespace }}"}[5m]) == 1)
+      expr: max by ({{ range $.Values.defaultRules.additionalAggregationLabels }}{{ . }},{{ end }}name,namespace,condition,status) (last_over_time(prometheus_operator_prometheus_agent_status_condition{status!="True",{{ $ignoredAgent }}job="{{ $operatorJob }}",namespace="{{ $namespace }}"}[5m]) == 1)
       for: {{ dig "PrometheusOperatorResourceError" "for" "5m" .Values.customRules }}
       {{- with .Values.defaultRules.keepFiringFor }}
       keep_firing_for: "{{ . }}"
