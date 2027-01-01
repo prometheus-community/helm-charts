@@ -1,0 +1,45 @@
+suite: test podmonitor
+templates:
+  - podmonitor.yaml
+set:
+  prometheus.podMonitor.enabled: true
+tests:
+  - it: should enable honorTimestamps and filterRunning by default
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[0].honorTimestamps
+          value: true
+      - equal:
+          path: spec.podMetricsEndpoints[0].filterRunning
+          value: true
+
+  - it: should render honorTimestamps when it is false
+    set:
+      prometheus.podMonitor.honorTimestamps: false
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[0].honorTimestamps
+          value: false
+
+  - it: should leave out honorTimestamps when it is empty
+    set:
+      prometheus.podMonitor.honorTimestamps: ""
+    asserts:
+      - notExists:
+          path: spec.podMetricsEndpoints[0].honorTimestamps
+
+  - it: should render filterRunning when it is false
+    set:
+      prometheus.podMonitor.filterRunning: false
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[0].filterRunning
+          value: false
+
+  - it: should keep filterRunning enabled when it is null
+    set:
+      prometheus.podMonitor.filterRunning: null
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[0].filterRunning
+          value: true
