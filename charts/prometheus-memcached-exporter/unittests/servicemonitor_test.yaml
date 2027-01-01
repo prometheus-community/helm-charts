@@ -54,3 +54,35 @@ tests:
       - equal:
           path: spec.endpoints[1].port
           value: metrics
+
+  - it: applies metricRelabelings to each multiple-target endpoint
+    templates:
+      - templates/servicemonitor.yaml
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.targets:
+        - url: memcached.default.svc:11211
+          name: cache-a
+        - url: memcached-backup.default.svc:11211
+          name: cache-b
+      serviceMonitor.metricRelabelings:
+        - action: drop
+          sourceLabels: [__name__]
+          regex: memcached_slab_.*
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    asserts:
+      - contains:
+          path: spec.endpoints[0].metricRelabelings
+          content:
+            action: drop
+            sourceLabels: [__name__]
+            regex: memcached_slab_.*
+      - contains:
+          path: spec.endpoints[1].metricRelabelings
+          content:
+            action: drop
+            sourceLabels: [__name__]
+            regex: memcached_slab_.*
