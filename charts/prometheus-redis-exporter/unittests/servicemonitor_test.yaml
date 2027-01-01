@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test ServiceMonitor
+templates:
+  - servicemonitor.yaml
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1
+tests:
+  - it: should apply metricRelabelings in single target mode
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.metricRelabelings:
+        - action: drop
+          sourceLabels: [__name__]
+          regex: go_.*
+    asserts:
+      - equal:
+          path: spec.endpoints[0].metricRelabelings
+          value:
+            - action: drop
+              sourceLabels: [__name__]
+              regex: go_.*
+
+  - it: should apply metricRelabelings to every target when multipleTarget is enabled
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.targets:
+        - url: redis://first:6379
+          name: first
+        - url: redis://second:6379
+          name: second
+      serviceMonitor.metricRelabelings:
+        - action: drop
+          sourceLabels: [__name__]
+          regex: go_.*
+    asserts:
+      - lengthEqual:
+          path: spec.endpoints[0].metricRelabelings
+          count: 3
+      - equal:
+          path: spec.endpoints[0].metricRelabelings[2]
+          value:
+            action: drop
+            sourceLabels: [__name__]
+            regex: go_.*
+      - equal:
+          path: spec.endpoints[1].metricRelabelings[2]
+          value:
+            action: drop
+            sourceLabels: [__name__]
+            regex: go_.*
+
+  - it: should order metricRelabelings between additionalMetricsRelabels and additionalRelabeling
+    set:
+      serviceMonitor.enabled: true
+      serviceMonitor.multipleTarget: true
+      serviceMonitor.targets:
+        - url: redis://first:6379
+          name: first
+          additionalMetricsRelabels:
+            type: cluster
+      serviceMonitor.metricRelabelings:
+        - action: drop
+          sourceLabels: [__name__]
+          regex: go_.*
+      serviceMonitor.additionalRelabeling:
+        - action: labeldrop
+          regex: pod
+    asserts:
+      - equal:
+          path: spec.endpoints[0].metricRelabelings[2]
+          value:
+            action: replace
+            targetLabel: type
+            replacement: cluster
+      - equal:
+          path: spec.endpoints[0].metricRelabelings[3]
+          value:
+            action: drop
+            sourceLabels: [__name__]
+            regex: go_.*
+      - equal:
+          path: spec.endpoints[0].metricRelabelings[4]
+          value:
+            action: labeldrop
+            regex: pod
