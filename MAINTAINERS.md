@@ -225,7 +225,8 @@
 
 ### prometheus-systemd-exporter
 
-- maxime1907 (<19607336+maxime1907@users.noreply.github.com> / @maxime1907)
+- arthlr (<46853649+arthlr@users.noreply.github.com> / @arthlr)
+- maximee-leroyy (<19607336+maximee-leroyy@users.noreply.github.com> / @maximee-leroyy)
 
 ### prometheus-to-sd
 

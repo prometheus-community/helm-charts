@@ -34,10 +34,19 @@ tests:
           path: spec.scrapeClass
           value: control-plane
 
-  - it: should select the control-plane scrape class and drop the token Secret authorization when enabled
+  - it: should select the control-plane scrape class and drop the token Secret authorization over https when enabled
+    templates:
+      - exporters/kubelet/servicemonitor.yaml
+      - exporters/kube-api-server/servicemonitor.yaml
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
+      - exporters/kube-etcd/servicemonitor.yaml
+      - exporters/kube-proxy/servicemonitor.yaml
     set:
       prometheus.controlPlaneScrapeClass.enabled: true
       prometheus.serviceAccount.createTokenSecret: false
+      kubeEtcd.serviceMonitor.scheme: https
+      kubeProxy.serviceMonitor.https: true
     asserts:
       - equal:
           path: spec.scrapeClass
@@ -47,12 +56,64 @@ tests:
       - template: exporters/kube-scheduler/servicemonitor.yaml
         notExists:
           path: spec.endpoints[1].authorization
-      - template: exporters/kube-dns/servicemonitor.yaml
-        notExists:
-          path: spec.endpoints[1].authorization
       - template: exporters/kubelet/servicemonitor.yaml
         notExists:
           path: spec.endpoints[2].authorization
+
+  - it: should select the scrape class without authorization over http when enabled
+    templates:
+      - exporters/kubelet/servicemonitor.yaml
+      - exporters/kube-controller-manager/servicemonitor.yaml
+      - exporters/kube-scheduler/servicemonitor.yaml
+      - exporters/kube-etcd/servicemonitor.yaml
+      - exporters/kube-proxy/servicemonitor.yaml
+      - exporters/core-dns/servicemonitor.yaml
+      - exporters/kube-dns/servicemonitor.yaml
+    set:
+      kubelet.serviceMonitor.https: false
+      kubeControllerManager.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.https: false
+      kubeScheduler.serviceMonitor.resource.enabled: true
+      prometheus.controlPlaneScrapeClass.enabled: true
+    asserts:
+      - equal:
+          path: spec.scrapeClass
+          value: kube-prometheus-stack-control-plane-http
+      - notExists:
+          path: spec.endpoints[0].authorization
+      - template: exporters/kube-dns/servicemonitor.yaml
+        notExists:
+          path: spec.endpoints[1].authorization
+      - template: exporters/kube-scheduler/servicemonitor.yaml
+        notExists:
+          path: spec.endpoints[1].authorization
+
+  - it: should keep user supplied authorization with the scrape class for http
+    templates:
+      - exporters/core-dns/servicemonitor.yaml
+    set:
+      prometheus.controlPlaneScrapeClass.enabled: true
+      coreDns.serviceMonitor.authorization.credentials.name: my-secret
+    asserts:
+      - equal:
+          path: spec.scrapeClass
+          value: kube-prometheus-stack-control-plane-http
+      - equal:
+          path: spec.endpoints[0].authorization.credentials.name
+          value: my-secret
+
+  - it: should allow selecting the control-plane scrape class explicitly over http
+    templates:
+      - exporters/core-dns/servicemonitor.yaml
+    set:
+      prometheus.controlPlaneScrapeClass.enabled: true
+      coreDns.serviceMonitor.scrapeClass: kube-prometheus-stack-control-plane
+    asserts:
+      - equal:
+          path: spec.scrapeClass
+          value: kube-prometheus-stack-control-plane
+      - notExists:
+          path: spec.endpoints[0].authorization
 
   - it: should keep its own authorization when a ServiceMonitor selects a different scrape class
     templates:

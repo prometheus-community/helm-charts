@@ -17,7 +17,6 @@ rules:
   - "k8s.rules.container-memory-rss"
   - "k8s.rules.container-memory-swap"
   - "k8s.rules.container-memory-working-set-bytes"
-  - "k8s.rules.container-resource"
   - "k8s.rules.pod-owner"
   - "kube-apiserver-availability.rules"
   - "kube-apiserver-burnrate.rules"
