@@ -414,6 +414,24 @@ helm show values oci://ghcr.io/prometheus-community/charts/prometheus
 
 You may similarly use the above configuration commands on each chart [dependency](#dependencies) to see its configurations.
 
+### Templating the server flags
+
+`server.defaultFlagsOverride` replaces the default Prometheus flags. It is normally a list; given as a string it is rendered
+with `tpl`, so a parent chart can derive the flags from its values, for example to switch between server and agent mode:
+
+```yaml
+server:
+  defaultFlagsOverride: |
+    {{- if .Values.global.agent }}
+    - --agent
+    - --storage.agent.path={{ .Values.server.persistentVolume.mountPath }}
+    {{- else }}
+    - --storage.tsdb.retention.time={{ .Values.server.retention }}
+    - --storage.tsdb.path={{ .Values.server.persistentVolume.mountPath }}
+    {{- end }}
+    - --config.file={{ .Values.server.configPath }}
+```
+
 ### Scraping Pod Metrics via Annotations
 
 This chart uses a default configuration that causes prometheus to scrape a variety of kubernetes resource types, provided they have the correct annotations. In this section we describe how to configure pods to be scraped; for information on how other resource types can be scraped you can do a `helm template` to get the kubernetes resource definitions, and then reference the prometheus configuration in the ConfigMap against the prometheus documentation for [relabel_config](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config) and [kubernetes_sd_config](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#kubernetes_sd_config).
