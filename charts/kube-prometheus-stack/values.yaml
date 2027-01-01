@@ -3978,6 +3978,43 @@ prometheusOperator:
   ##     StatusForConfigurationResources: true
   featureGates: {}
 
+  ## A pre-delete hook job that deletes the Prometheus, Alertmanager and ThanosRuler of this release while the operator
+  ## still runs. With the StatusForConfigurationResources feature gate (on by default), the operator adds a finalizer to
+  ## them that only the operator removes. Without this job, `helm uninstall` can leave them and their Pods behind.
+  ## The job is not created when the feature gate is set to false, or when global.rbac.create is false.
+  ## If the job fails, the uninstall stops. Use `helm uninstall --no-hooks` to skip it.
+  ##
+  uninstallJob:
+    enabled: true
+    image:
+      registry: registry.k8s.io
+      repository: kubectl
+      tag: ""  # defaults to the Kubernetes version
+      sha: ""
+      pullPolicy: IfNotPresent
+    ## How long the job may take. Keep it below the timeout of `helm uninstall` (5 minutes by default).
+    ##
+    activeDeadlineSeconds: 240
+    resources: {}
+    nodeSelector:
+      kubernetes.io/os: linux
+    affinity: {}
+    tolerations: []
+    podAnnotations: {}
+    podLabels: {}
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+          - ALL
+    podSecurityContext:
+      runAsGroup: 65534
+      runAsNonRoot: true
+      runAsUser: 65534
+      seccompProfile:
+        type: RuntimeDefault
+
   ## If false then the user will opt out of automounting API credentials.
   ##
   automountServiceAccountToken: true

@@ -428,6 +428,42 @@ authorization:
 {{- end -}}
 {{- end -}}
 
+{{/*
+The resources of this release that the operator adds its status-cleanup finalizer to, as a YAML list. Empty when the
+uninstall job is not needed or cannot work: the operator only handles the finalizer with this feature gate.
+*/}}
+{{- define "kube-prometheus-stack.operator.uninstallJob.resources" -}}
+{{- $operator := .Values.prometheusOperator -}}
+{{- $gate := toString (index ($operator.featureGates | default dict) "StatusForConfigurationResources") -}}
+{{- if and $operator.enabled $operator.uninstallJob.enabled .Values.global.rbac.create (ne $gate "false") -}}
+{{- if .Values.prometheus.enabled }}
+- resource: {{ ternary "prometheusagents" "prometheuses" .Values.prometheus.agentMode }}
+  name: {{ include "kube-prometheus-stack.prometheus.crname" . }}
+  namespace: {{ include "kube-prometheus-stack.namespace" . }}
+{{- end }}
+{{- if .Values.alertmanager.enabled }}
+- resource: alertmanagers
+  name: {{ include "kube-prometheus-stack.alertmanager.crname" . }}
+  namespace: {{ include "kube-prometheus-stack-alertmanager.namespace" . }}
+{{- end }}
+{{- if .Values.thanosRuler.enabled }}
+- resource: thanosrulers
+  name: {{ include "kube-prometheus-stack.thanosRuler.crname" . }}
+  namespace: {{ include "kube-prometheus-stack.namespace" . }}
+{{- end }}
+{{- end -}}
+{{- end -}}
+
+{{- define "kube-prometheus-stack.operator.uninstallJob.name" -}}
+{{- printf "%s-uninstall" (include "kube-prometheus-stack.fullname" .) -}}
+{{- end -}}
+
+{{- define "kube-prometheus-stack.operator.uninstallJob.labels" -}}
+app: {{ include "kube-prometheus-stack.name" . }}-uninstall
+app.kubernetes.io/component: uninstall
+{{- include "kube-prometheus-stack.labels" . }}
+{{- end -}}
+
 {{/* To help configure anti-affinity rules for Prometheus pods */}}
 {{- define "kube-prometheus-stack.prometheus.pod-anti-affinity.matchExpressions" }}
 {{- if .Values.prometheus.agentMode }}

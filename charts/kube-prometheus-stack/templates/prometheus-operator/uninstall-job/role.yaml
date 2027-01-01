@@ -1,0 +1,26 @@
+{{- range (include "kube-prometheus-stack.operator.uninstallJob.resources" . | fromYamlArray) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "kube-prometheus-stack.operator.uninstallJob.name" $ }}-{{ .resource }}
+  namespace: {{ .namespace }}
+  annotations:
+    "helm.sh/hook": pre-delete
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+  labels:
+    {{- include "kube-prometheus-stack.operator.uninstallJob.labels" $ | nindent 4 }}
+rules:
+  - apiGroups:
+      - monitoring.coreos.com
+    resources:
+      - {{ .resource }}
+    resourceNames:
+      - {{ .name }}
+    verbs:
+      - get
+      - list
+      - watch
+      - delete
+{{- end }}

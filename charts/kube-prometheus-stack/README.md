@@ -60,6 +60,8 @@ helm uninstall [RELEASE_NAME]
 
 This removes all the Kubernetes components associated with the chart and deletes the release.
 
+A `pre-delete` hook job first deletes the Prometheus, Alertmanager and ThanosRuler of the release, because the operator has to remove its finalizer from them before it is deleted itself. If the job fails, for example because its `kubectl` image can't be pulled, the uninstall stops. In that case, delete these resources yourself and run `helm uninstall --no-hooks`. See `prometheusOperator.uninstallJob` in the values.
+
 _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command documentation._
 
 CRDs created by this chart are not removed by default and should be manually cleaned up:
@@ -235,6 +237,24 @@ Alternatively, you can disable the hooks by setting `prometheusOperator.admissio
 ### Argo CD
 
 The operator CRDs are larger than the 262144 byte limit on the `kubectl.kubernetes.io/last-applied-configuration` annotation — `crd-prometheuses.yaml` alone is around 840 KiB — so a client-side apply fails with `metadata.annotations: Too long`. Sync the application with `ServerSideApply=true`.
+
+Argo CD 3.3 and later run the `pre-delete` hook job of `prometheusOperator.uninstallJob` when the application is deleted. Earlier versions do not support this hook. For these, or to avoid the job, you can opt in to sync waves instead. Argo CD deletes higher waves first, so the operator still runs while these resources are deleted:
+
+```yaml
+prometheusOperator:
+  uninstallJob:
+    enabled: false
+prometheus:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+alertmanager:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+# only when thanosRuler.enabled is true
+thanosRuler:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+```
 
 ## PrometheusRules Admission Webhooks
 
