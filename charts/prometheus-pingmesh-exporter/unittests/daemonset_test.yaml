@@ -1,0 +1,67 @@
+suite: daemonset
+templates:
+  - daemonset.yaml
+  - configmap.yaml
+tests:
+  - it: should not render the extra fields by default
+    template: daemonset.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+      - lengthEqual:
+          path: spec.template.spec.containers[0].volumeMounts
+          count: 1
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+
+  - it: should render podSecurityContext on the pod
+    template: daemonset.yaml
+    set:
+      podSecurityContext:
+        fsGroup: 2000
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 2000
+
+  - it: should render extraContainers
+    template: daemonset.yaml
+    set:
+      extraContainers:
+        - name: sidecar
+          image: busybox
+    asserts:
+      - contains:
+          path: spec.template.spec.containers
+          content:
+            name: sidecar
+            image: busybox
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 2
+
+  - it: should render extraVolumes and extraVolumeMounts
+    template: daemonset.yaml
+    set:
+      extraVolumes:
+        - name: extra
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: extra
+          mountPath: /extra
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: extra
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: extra
+            mountPath: /extra
