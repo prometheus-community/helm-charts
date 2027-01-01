@@ -1,0 +1,27 @@
+suite: pod disruption budget
+templates:
+  - pdb.yaml
+tests:
+  - it: does not create a pod disruption budget by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: uses the default maxUnavailable when enabled
+    set:
+      podDisruptionBudget.enabled: true
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+  - it: renders only minAvailable when it is set
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 2
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 2
+      - notExists:
+          path: spec.maxUnavailable
