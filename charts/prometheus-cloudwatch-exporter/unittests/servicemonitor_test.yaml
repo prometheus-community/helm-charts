@@ -1,0 +1,28 @@
+suite: servicemonitor
+templates:
+  - servicemonitor.yaml
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1
+set:
+  serviceMonitor.enabled: true
+tests:
+  - it: should target the default container port
+    asserts:
+      - equal:
+          path: spec.endpoints[0].targetPort
+          value: 9106
+  - it: should not follow service.port
+    set:
+      service.port: 8080
+    asserts:
+      - equal:
+          path: spec.endpoints[0].targetPort
+          value: 9106
+  - it: should follow containerPort
+    set:
+      containerPort: 9200
+    asserts:
+      - equal:
+          path: spec.endpoints[0].targetPort
+          value: 9200
