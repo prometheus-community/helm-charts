@@ -1,0 +1,68 @@
+suite: ingress
+templates:
+  - ingress.yaml
+release:
+  name: test
+tests:
+  - it: is not rendered by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: renders a networking.k8s.io/v1 Ingress
+    set:
+      ingress:
+        enabled: true
+        hosts:
+          - couchdb.example.com
+    asserts:
+      - isAPIVersion:
+          of: networking.k8s.io/v1
+      - notExists:
+          path: spec.ingressClassName
+      - notExists:
+          path: spec.tls
+      - equal:
+          path: spec.rules
+          value:
+            - host: couchdb.example.com
+              http:
+                paths:
+                  - path: /
+                    pathType: ImplementationSpecific
+                    backend:
+                      service:
+                        name: test-prometheus-couchdb-exporter
+                        port:
+                          name: http
+  - it: sets the class, path, path type and TLS, and accepts wildcard hosts
+    set:
+      ingress:
+        enabled: true
+        className: nginx
+        path: /metrics
+        pathType: Prefix
+        hosts:
+          - "*.example.com"
+        tls:
+          - secretName: example-tls
+            hosts:
+              - "*.example.com"
+    asserts:
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+      - equal:
+          path: spec.rules[0].host
+          value: "*.example.com"
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /metrics
+      - equal:
+          path: spec.rules[0].http.paths[0].pathType
+          value: Prefix
+      - equal:
+          path: spec.tls
+          value:
+            - hosts:
+                - "*.example.com"
+              secretName: example-tls
