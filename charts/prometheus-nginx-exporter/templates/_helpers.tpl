@@ -54,6 +54,20 @@ Create the name of the service account to use
 {{- end -}}
 
 {{/*
+Version of the exporter: image.tag without a digest, or the chart's appVersion
+*/}}
+{{- define "prometheus-nginx-exporter.version" -}}
+{{- .Values.image.tag | default .Chart.AppVersion | toString | splitList "@" | first -}}
+{{- end -}}
+
+{{/*
+Version used to choose the command line flags. Tags without a version, such as "latest", count as the chart's appVersion.
+*/}}
+{{- define "prometheus-nginx-exporter.appSemver" -}}
+{{- include "prometheus-nginx-exporter.version" . | regexFind "^v?[0-9]+\\.[0-9]+(\\.[0-9]+)?" | default .Chart.AppVersion -}}
+{{- end -}}
+
+{{/*
 Common labels
 */}}
 {{- define "prometheus-nginx-exporter.labels" }}
@@ -62,7 +76,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/component: metrics
 app.kubernetes.io/part-of: {{ template "prometheus-nginx-exporter.name" . }}
 {{- include "prometheus-nginx-exporter.selectorLabels" . }}
-app.kubernetes.io/version: {{ default .Chart.AppVersion .Values.image.tag | quote }}
+app.kubernetes.io/version: {{ include "prometheus-nginx-exporter.version" . | quote }}
 {{- if .Values.additionalLabels }}
 {{ toYaml .Values.additionalLabels }}
 {{- end }}

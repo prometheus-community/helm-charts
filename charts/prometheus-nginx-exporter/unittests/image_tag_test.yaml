@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: test image tags that are not a plain version
+templates:
+  - deployment.yaml
+set:
+  nginxServer: http://nginx:8080/stub_status
+tests:
+  - it: should accept a tag pinned by digest
+    set:
+      image.tag: 1.5.5@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nginx/nginx-prometheus-exporter:1.5.5@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --nginx.scrape-uri=http://nginx:8080/stub_status
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: 1.5.5
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/version"]
+          value: 1.5.5
+
+  - it: should keep the old flags for an old tag pinned by digest
+    set:
+      image.tag: 0.11.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - -nginx.scrape-uri=http://nginx:8080/stub_status
+
+  - it: should use the current flags for a tag without a version
+    set:
+      image.tag: latest
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --nginx.scrape-uri=http://nginx:8080/stub_status
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: latest
