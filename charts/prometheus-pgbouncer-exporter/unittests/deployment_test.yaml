@@ -25,3 +25,95 @@ tests:
       - lengthEqual:
           path: spec.template.spec.containers[0].args
           count: 5
+
+  - it: should read the password from passwordFile through a shell wrapper
+    set:
+      config:
+        datasource:
+          host: pgbouncer
+          passwordFile: "/secrets/my dir/a: b #c"
+        logLevel: debug
+        logFormat: logfmt
+        extraArgs:
+          - --web.telemetry-path=/custom
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'PGPASSWORD=\$\$\(cat -- "\$DATA_SOURCE_PASS_FILE"\)[\s\S]*-z "\$PGPASSWORD"[\s\S]*export PGPASSWORD\n[\s\S]*exec /bin/pgbouncer_exporter "\$@"'
+      # $0 of the script, without it the first arg is lost
+      - equal:
+          path: spec.template.spec.containers[0].command[3]
+          value: pgbouncer_exporter
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --pgBouncer.connectionString=user=postgres host=pgbouncer port=5432 dbname=pgbouncer sslmode='disable'
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --log.level=debug
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --log.format=logfmt
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --web.telemetry-path=/custom
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATA_SOURCE_PASS_FILE
+            value: "/secrets/my dir/a: b #c"
+
+  - it: should not use the shell wrapper with password
+    set:
+      config.datasource.host: pgbouncer
+      config.datasource.password: dummy-password
+    asserts:
+      - &no-wrapper
+        equal:
+          path: spec.template.spec.containers[0].command
+          value: null
+      - &password-in-args
+        contains:
+          path: spec.template.spec.containers[0].args
+          content: --pgBouncer.connectionString=user=postgres password='$(DATA_SOURCE_PASS)' host=pgbouncer port=5432 dbname=pgbouncer sslmode='disable'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATA_SOURCE_PASS
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-prometheus-pgbouncer-exporter
+                key: data_source_password
+
+  - it: should not use the shell wrapper with passwordSecret
+    set:
+      config.datasource.host: pgbouncer
+      config.datasource.passwordSecret:
+        name: dummy-secret
+        key: password
+    asserts:
+      - *no-wrapper
+      - *password-in-args
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATA_SOURCE_PASS
+            valueFrom:
+              secretKeyRef:
+                name: dummy-secret
+                key: password
+
+  - it: should ignore passwordFile when datasourceSecret is set
+    set:
+      config.datasource.host: pgbouncer
+      config.datasource.passwordFile: /vault/secrets/password
+      config.datasourceSecret:
+        name: dummy-secret
+        key: dsn
+    asserts:
+      - *no-wrapper
+      - *password-in-args
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATA_SOURCE_PASS_FILE
+          any: true
