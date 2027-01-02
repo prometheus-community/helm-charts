@@ -1,6 +1,7 @@
 {{- if and .Values.config.datasource.passwordSecret .Values.config.datasource.password -}}
 {{ fail (printf "ERROR: only one of .Values.config.datasource.passwordSecret and .Values.config.datasource.password must be defined") }}
 {{- end -}}
+{{- $passwordFromFile := and .Values.config.datasource.passwordFile (not .Values.config.datasourceSecret) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,7 +48,17 @@ spec:
       {{- end }}
       containers:
         - name: {{ .Chart.Name }}
-          command: 
+          {{- if $passwordFromFile }}
+          # The exporter has no option to read the password from a file, so add it to the connection string here.
+          command:
+          - /bin/sh
+          - -c
+          - |
+            password="$(sed "s/[\\']/\\\\&/g" "${DATA_SOURCE_PASS_FILE}")" || exit 1
+            export PGBOUNCER_EXPORTER_CONNECTION_STRING="${PGBOUNCER_EXPORTER_CONNECTION_STRING} password='${password}'"
+            exec /bin/pgbouncer_exporter "$@"
+          - pgbouncer_exporter
+          {{- end }}
           args:
           - "--web.listen-address=:{{ .Values.service.targetPort }}"
           {{- if .Values.config.logLevel }}
@@ -56,7 +67,9 @@ spec:
           {{- if .Values.config.logFormat }}
           - "--log.format={{ .Values.config.logFormat }}"
           {{- end }}
+          {{- if not $passwordFromFile }}
           - "--pgBouncer.connectionString=user={{ .Values.config.datasource.user }} password='$(DATA_SOURCE_PASS)' host={{ .Values.config.datasource.host }} port={{ .Values.config.datasource.port }} dbname={{ .Values.config.datasource.database }} sslmode='{{ .Values.config.datasource.sslmode }}'"
+          {{- end }}
           {{- with .Values.config.extraArgs }}
           {{- toYaml . | nindent 10 }}
           {{- end }}
@@ -75,6 +88,8 @@ spec:
           {{- if .Values.config.datasource.passwordFile }}
           - name: DATA_SOURCE_PASS_FILE
             value: {{ .Values.config.datasource.passwordFile }}
+          - name: PGBOUNCER_EXPORTER_CONNECTION_STRING
+            value: "user={{ .Values.config.datasource.user }} host={{ .Values.config.datasource.host }} port={{ .Values.config.datasource.port }} dbname={{ .Values.config.datasource.database }} sslmode='{{ .Values.config.datasource.sslmode }}'"
           {{- else }}
           - name: DATA_SOURCE_PASS
             valueFrom:

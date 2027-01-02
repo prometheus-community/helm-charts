@@ -25,3 +25,45 @@ tests:
       - lengthEqual:
           path: spec.template.spec.containers[0].args
           count: 5
+
+  - it: should pass the password through the args by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: ^--pgBouncer\.connectionString=.*password='\$\(DATA_SOURCE_PASS\)'
+
+  - it: should read the password from passwordFile
+    set:
+      config:
+        datasource:
+          host: pgbouncer
+          passwordFile: /vault/secrets/password
+        extraArgs:
+          - --pgBouncer.pid-file=/var/run/pgbouncer/pgbouncer.pid
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: DATA_SOURCE_PASS_FILE
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --web.listen-address=:9127
+            - --log.format=json
+            - --pgBouncer.pid-file=/var/run/pgbouncer/pgbouncer.pid
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATA_SOURCE_PASS_FILE
+            value: /vault/secrets/password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGBOUNCER_EXPORTER_CONNECTION_STRING
+            value: user=postgres host=pgbouncer port=5432 dbname=pgbouncer sslmode='disable'
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATA_SOURCE_PASS
+          any: true
